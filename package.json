@@ -1,0 +1,16 @@
+{
+  "name": "dino-abenteuer",
+  "version": "0.1.0",
+  "description": "Dino-Abenteuer: a side-scrolling platformer with Rex, Oli and Fabio (spin-off of Dino-Advent)",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "serve": "python3 -m http.server 8766",
+    "check": "for f in js/*.js; do node --check $f || exit 1; done",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}

@@ -1,0 +1,31 @@
+# CLAUDE.md
+
+Dino-Abenteuer (repo `dino-abenteuer`): a German-language 2D side-scrolling platformer for Oli (10), spin-off of Dino-Advent (`../dino-advent`). Rex carries Oli and Fabio; free movement left/right, running, variable jumps, hand-made tile levels. Original game in the platformer genre: never copy names, characters, art, music or levels of existing games. Plain scripts in `js/` (no modules, no build), no runtime dependencies. Read `docs/ARCHITECTURE.md` before larger changes.
+
+## Commands
+```bash
+npm run check     # node --check js/*.js
+npm test          # Playwright, a few seconds, starts its own server on port 8791
+npm run serve     # manual play on http://localhost:8766
+```
+Playwright needs Node 20+ (`/opt/homebrew/bin/node` on the dev Mac; the default `node` on PATH may be 18) and `npx playwright install chromium` once.
+
+## Rules of this project
+- **Language:** all text the player sees is German, short, kid-friendly, Swiss spelling (ss, no ß). Code, comments, docs and commits are English.
+- **No build step, no external assets, no new runtime dependencies.** Art is vector drawing in canvas; sound is synthesised.
+- **New source file:** add it to `index.html` (load order matters: top-level code runs in that order). No top-level function or `var` may share a name with a browser built-in; `tests/files.spec.js` checks both.
+- **Shared code from Dino-Advent:** `js/characters.js` and `js/helpers.js` are copies (the Rex, Oli, Fabio, Chili and enemy drawing and the UI kit); `js/art.js` holds the copied gradient/outline/glow helpers and the outfit tables. Keep them close to the originals so fixes can be ported in both directions; put new game code in the other files.
+- **Save compatibility:** never rename or remove fields of the save (`dinoAbenteuer.v1`). Add new ones with defaults in `buildSave` (`js/core.js`) and add the field to `SAVE_TYPES`.
+- **Commits:** commit and push only when the user asks.
+
+## Conventions
+- Logical size 960×540, `TILE = 48`. World coordinates: the player body `G.p` has `x` = centre, `y` = feet; screen = world − `G.cam`.
+- Levels are text tile maps in `js/levels.js` (legend at the top of the file). Keep every jump the main path needs within a standing jump (4 tiles up, 3 tiles across) or offer a bridge/step; running jumps (5 up, 7 across) are for shortcuts and extra amber.
+- All tuning numbers live in `PHYS`, `REX`, `CAM` (`js/play.js`) and the touch layout in `PAD`/`JUMP_BTN` (`js/input.js`). Change them there, never inline; `tests/physics.spec.js` pins the jump heights and speeds.
+- Input goes through `pollInput()` only (keyboard, gamepad, touch merged). Touch has no run button: holding a direction for `RUN_HOLD` s runs.
+- Never use `Math.random()` for level content; effects may use it.
+
+## Testing pitfalls
+- `tests/levels.spec.js` has a bot that must finish every level without falling. If you add a level, raise `count` there. If it fails with `done:false`, print `x` (tile column) and look at the map there.
+- Tests freeze the loop with `__game.manual()` and drive fixed steps with `__game.input({...})` + `__game.steps(n)`. `__game.start({ name, map })` loads a custom map (not saved).
+- Screenshots for visual checks: a temporary spec with `page.screenshot`; delete it afterwards.
