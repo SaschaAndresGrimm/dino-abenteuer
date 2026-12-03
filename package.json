@@ -7,7 +7,8 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "serve": "python3 -m http.server 8766",
-    "check": "for f in js/*.js; do node --check $f || exit 1; done",
+    "check": "for f in js/*.js; do node --check $f || exit 1; done && node --check sw.js && node --check scripts/icons.js",
+    "icons": "node scripts/icons.js",
     "test": "playwright test"
   },
   "devDependencies": {

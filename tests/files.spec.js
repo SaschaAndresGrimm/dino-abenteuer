@@ -8,9 +8,23 @@ const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const scripts = [...read('index.html').matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]);
 
-test('every js/ file is loaded by index.html and exists', () => {
-  for (const s of scripts) expect(fs.existsSync(path.join(root, s)), `${s} exists`).toBe(true);
+test('every script of index.html exists, is precached by the service worker and is deployed by CI', () => {
+  const sw = read('sw.js'), ci = read('.github/workflows/ci.yml');
+  for (const s of scripts) {
+    expect(fs.existsSync(path.join(root, s)), `${s} exists`).toBe(true);
+    expect(sw, `${s} is in sw.js FILES`).toContain(`'${s}'`);
+    const dir = s.includes('/') ? s.split('/')[0] : null;
+    expect(dir ? new RegExp(`cp -r ${dir} _site/`).test(ci) : ci.includes(s), `${s} is copied by ci.yml`).toBe(true);
+  }
   for (const f of fs.readdirSync(path.join(root, 'js'))) expect(scripts, `js/${f} is loaded`).toContain(`js/${f}`);
+  // everything sw.js precaches exists and is shipped
+  for (const f of [...sw.matchAll(/'([^']+\.(?:js|html|png|webmanifest))'/g)].map(m => m[1])) {
+    expect(fs.existsSync(path.join(root, f)), f).toBe(true);
+    if (!f.startsWith('js/')) expect(ci, `${f} is copied by ci.yml`).toContain(f);
+  }
+  // the deploy job stamps these literals
+  expect(sw).toContain("'dino-abenteuer-dev'");
+  expect(read('js/core.js')).toContain("const BUILD = 'dino-abenteuer-build'");
 });
 
 // The scripts share one global scope. A top-level function or var named like a browser built-in

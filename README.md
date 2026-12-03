@@ -5,6 +5,9 @@ A 2D side-scrolling platformer in the browser, a spin-off of [Oli & Fabios Dino-
 Status: **phase 1 prototype**: tile engine, movement and jump feel, camera, keyboard, gamepad and touch controls, one level.
 
 ## Play
+Online: https://saschaandresgrimm.github.io/dino-abenteuer/ (on the iPad: Share → Add to Home Screen, then it also works offline).
+
+Locally:
 ```bash
 npm run serve   # then open http://localhost:8766
 ```

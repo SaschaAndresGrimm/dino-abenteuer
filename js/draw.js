@@ -296,6 +296,7 @@ function drawIntro() {
   txt('Dino-Abenteuer', W / 2, 160, 40, '#3b2410');
   txt(G.def.name, W / 2, 206, 26, '#7a4a20');
   txt('Laufen, springen, Bernstein sammeln!', W / 2, 250, 21, '#3b2410', 'center', 'normal');
+  txt(BUILD === 'dino-abenteuer-build' ? 'dev' : BUILD, W - 12, H - 14, 13, 'rgba(255,255,255,.7)', 'right', 'normal');
   button('Los geht\'s!', W / 2 - 120, 300, 240, 64, () => { G.intro = false; toast(G.def.name, '#ffe08a'); }, { icon: icon('play') });
 }
 function drawPause() {

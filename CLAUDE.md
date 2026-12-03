@@ -7,16 +7,18 @@ Dino-Abenteuer (repo `dino-abenteuer`): a German-language 2D side-scrolling plat
 npm run check     # node --check js/*.js
 npm test          # Playwright, a few seconds, starts its own server on port 8791
 npm run serve     # manual play on http://localhost:8766
+npm run icons     # regenerate the app icons from the drawing code
 ```
 Playwright needs Node 20+ (`/opt/homebrew/bin/node` on the dev Mac; the default `node` on PATH may be 18) and `npx playwright install chromium` once.
 
 ## Rules of this project
 - **Language:** all text the player sees is German, short, kid-friendly, Swiss spelling (ss, no ß). Code, comments, docs and commits are English.
 - **No build step, no external assets, no new runtime dependencies.** Art is vector drawing in canvas; sound is synthesised.
-- **New source file:** add it to `index.html` (load order matters: top-level code runs in that order). No top-level function or `var` may share a name with a browser built-in; `tests/files.spec.js` checks both.
+- **New source file:** add it to `index.html` (load order matters: top-level code runs in that order), to `FILES` in `sw.js` and, outside `js/`, to the copy step in `.github/workflows/ci.yml`. No top-level function or `var` may share a name with a browser built-in; `tests/files.spec.js` checks both.
 - **Shared code from Dino-Advent:** `js/characters.js` and `js/helpers.js` are copies (the Rex, Oli, Fabio, Chili and enemy drawing and the UI kit); `js/art.js` holds the copied gradient/outline/glow helpers and the outfit tables. Keep them close to the originals so fixes can be ported in both directions; put new game code in the other files.
 - **Save compatibility:** never rename or remove fields of the save (`dinoAbenteuer.v1`). Add new ones with defaults in `buildSave` (`js/core.js`) and add the field to `SAVE_TYPES`.
-- **Commits:** commit and push only when the user asks.
+- **Release:** merging to `main` deploys to GitHub Pages via GitHub Actions (tests first): https://saschaandresgrimm.github.io/dino-abenteuer/. The deploy job stamps the service-worker cache name (`dino-abenteuer-dev` in `sw.js`) and `BUILD` in `js/core.js` (`dino-abenteuer-build`, shown bottom right on the start card); never hand-edit them and keep both literals. An installed copy reloads itself on the start card once a new release is cached.
+- **Commits:** commit and push only when the user asks. Remote: `origin` (GitHub, branch `main`).
 
 ## Conventions
 - Logical size 960×540, `TILE = 48`. World coordinates: the player body `G.p` has `x` = centre, `y` = feet; screen = world − `G.cam`.
