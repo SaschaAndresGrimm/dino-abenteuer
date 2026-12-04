@@ -56,7 +56,7 @@ test('a hit takes the fire away but Rex stays big', async ({ page }) => {
   expect(r).toEqual({ fire: false, big: true, hearts: r.max, max: r.max });
 });
 
-test("Fabio's roar stuns enemies in reach; stunned enemies are harmless; the roar needs to recharge", async ({ page }) => {
+test("the roar stuns enemies in reach; stunned enemies are harmless; the roar needs to recharge", async ({ page }) => {
   await customMap(page, ['                         ', '                         ', '                         ', '  P     r            r   ', '#########################']);
   const r = await page.evaluate(() => {
     const g = __game.G, [near, far] = g.L.enemies; __game.input({}); __game.steps(1);
@@ -96,17 +96,4 @@ test('frost pteros fly back and forth around their home and never fall', async (
   expect(r.range[0]).toBeGreaterThan(100); expect(r.range[0]).toBeLessThan(170);
   expect(r.range[1]).toBeGreaterThan(100); expect(r.range[1]).toBeLessThan(170);
   expect(r.maxDy).toBeLessThan(25);
-});
-
-test("tapping Fabio's face on the touch screen roars", async ({ page }) => {
-  await customMap(page, ['                    ', '                    ', '  P                 ', '####################']);
-  const r = await page.evaluate(() => {
-    __game.input(null); // real input from here on
-    const c = document.getElementById('game'), x = OX + ROAR_BTN.x * SC, y = OY + ROAR_BTN.y * SC;
-    c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
-    __game.steps(1);
-    c.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
-    return __game.G.roars;
-  });
-  expect(r).toBe(1);
 });

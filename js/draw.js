@@ -424,17 +424,34 @@ function touchButton(x, y, r, on, glyph) {
   ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
   ctx.globalAlpha = on ? 1 : 0.75; glyph(x, y); ctx.restore();
 }
-function arrowGlyph(dir) { return (x, y) => { ctx.beginPath(); ctx.moveTo(x - 14 * dir, y - 22); ctx.lineTo(x + 18 * dir, y); ctx.lineTo(x - 14 * dir, y + 22); ctx.closePath(); ctx.fillStyle = INK; ctx.fill(); }; }
+function arrowGlyph(dx, dy, sz = 1) { return (x, y) => { // a triangle pointing (dx, dy)
+  const px = -dy, py = dx; ctx.beginPath(); ctx.moveTo(x + dx * 16 * sz, y + dy * 16 * sz); ctx.lineTo(x - dx * 10 * sz + px * 14 * sz, y - dy * 10 * sz + py * 14 * sz); ctx.lineTo(x - dx * 10 * sz - px * 14 * sz, y - dy * 10 * sz - py * 14 * sz); ctx.closePath(); ctx.fillStyle = INK; ctx.fill(); }; }
+// Gamepad-style touch controls: d-pad left, face-button diamond right (positions from DPAD / FACE in input.js)
 function drawTouch() {
-  let dir = 0, jmp = false; for (const t of touches.values()) { if (t.zone === 'pad') dir = t.x < PAD.mid ? -1 : 1; if (t.zone === 'jump') jmp = true; }
-  touchButton(PAD.l.x, PAD.l.y, PAD.rad, dir < 0, arrowGlyph(-1));
-  touchButton(PAD.r.x, PAD.r.y, PAD.rad, dir > 0, arrowGlyph(1));
-  if (dir && holdT > RUN_HOLD) { const x = dir < 0 ? PAD.l.x : PAD.r.x; ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, PAD.l.y, PAD.rad + 8, 0, 7); ctx.stroke(); ctx.restore(); }
-  // Fabio's roar: his face on the button, a ring that fills up while the roar recharges
-  touchButton(ROAR_BTN.x, ROAR_BTN.y, ROAR_BTN.rad, G.roarT > 0, (x, y) => { ctx.save(); if (G.roarCd > 0) ctx.globalAlpha = 0.45; drawPortrait('fabio', x, y, ROAR_BTN.rad - 10); ctx.restore(); });
-  if (G.roarCd > 0) { ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ROAR_BTN.x, ROAR_BTN.y, ROAR_BTN.rad + 6, -Math.PI / 2, -Math.PI / 2 + (1 - G.roarCd / ROAR.cd) * Math.PI * 2); ctx.stroke(); }
-  if (G.p.fire) touchButton(FIRE_BTN.x, FIRE_BTN.y, FIRE_BTN.rad, G.p.fireT > 0, (x, y) => ico('fire', x, y, 44));
-  touchButton(JUMP_BTN.x, JUMP_BTN.y, JUMP_BTN.rad, jmp, (x, y) => { ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x + 24, y + 2); ctx.lineTo(x + 10, y + 2); ctx.lineTo(x + 10, y + 22); ctx.lineTo(x - 10, y + 22); ctx.lineTo(x - 10, y + 2); ctx.lineTo(x - 24, y + 2); ctx.closePath(); ctx.fillStyle = INK; ctx.fill(); });
+  let dir = 0; const held = new Set();
+  for (const t of touches.values()) { if (t.zone === 'dpad') dir = dpadDir(t) || dir; else for (const n of t.held) held.add(n); }
+  // d-pad: a cross; left and right work, up and down are kept for later and stay dim
+  const { x: cx, y: cy, arm: A, w: Wd } = DPAD;
+  ctx.save(); ctx.globalAlpha = 0.32; circle(cx, cy + 4, A + 22, 'rgba(0,0,0,.6)'); ctx.restore();
+  ctx.save(); ctx.globalAlpha = 0.6;
+  rr(cx - A, cy - Wd / 2, A * 2, Wd, 12); ctx.fillStyle = '#fff3d6'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke();
+  rr(cx - Wd / 2, cy - A, Wd, A * 2, 12); ctx.fill(); ctx.stroke();
+  rr(cx - Wd / 2 + 2, cy - Wd / 2 + 2, Wd - 4, Wd - 4, 6); ctx.fill(); // hide the inner outline where the arms cross
+  ctx.restore();
+  for (const d of [-1, 1]) {
+    const ax = cx + d * (A - 24), on = dir === d;
+    if (on) { ctx.save(); ctx.globalAlpha = 0.85; rr(d < 0 ? cx - A + 3 : cx + Wd / 2, cy - Wd / 2 + 3, A - Wd / 2 - 3, Wd - 6, 10); ctx.fillStyle = '#ffe08a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore(); }
+    ctx.save(); ctx.globalAlpha = on ? 1 : 0.75; arrowGlyph(d, 0)(ax, cy); ctx.restore();
+  }
+  for (const d of [-1, 1]) { ctx.save(); ctx.globalAlpha = 0.25; arrowGlyph(0, d, 0.8)(cx, cy + d * (A - 24)); ctx.restore(); }
+  // face buttons
+  ctx.save(); ctx.globalAlpha = 0.32; circle(FACE.x, FACE.y + 4, FACE.gap + FACE.rad + 10, 'rgba(0,0,0,.6)'); ctx.restore();
+  const free = facePos('free'); ctx.save(); ctx.globalAlpha = 0.22; circle(free.x, free.y, FACE.rad - 6, '#fff3d6'); ctx.restore(); // reserved slot
+  const j = facePos('jump'), r = facePos('run'), o = facePos('roar'), R = FACE.rad;
+  touchButton(j.x, j.y, R, held.has('jump'), arrowGlyph(0, -1, 1.1));
+  touchButton(r.x, r.y, R, held.has('run'), (x, y) => { if (G.p.fire) { ico('fire', x - 4, y, 34); ico('dash', x + 12, y + 12, 18); } else ico('dash', x, y, 34); });
+  touchButton(o.x, o.y, R, G.roarT > 0, (x, y) => { ctx.save(); if (G.roarCd > 0) ctx.globalAlpha = 0.45; ico('roar', x, y, 40); ctx.restore(); });
+  if (G.roarCd > 0) { ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(o.x, o.y, R + 5, -Math.PI / 2, -Math.PI / 2 + (1 - G.roarCd / ROAR.cd) * Math.PI * 2); ctx.stroke(); } // recharging
 }
 function drawIntro() {
   panel(250, 110, 460, 300);

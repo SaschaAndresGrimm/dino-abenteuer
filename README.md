@@ -2,7 +2,7 @@
 
 A 2D side-scrolling platformer in the browser, a spin-off of [Oli & Fabios Dino-Advent](../dino-advent). Rex carries Oli and Fabio through hand-made jungle levels: run, jump, collect amber, reach the goal gate.
 
-Status: **phase 2**: tile engine and movement, blocks (amber, Glut-Ei, Chili-Schote, brittle, ice), wētā, snow raptors and frost pteros, hearts, fire breath and Fabio's roar; one level. Story: [docs/STORY.md](docs/STORY.md).
+Status: **phase 2**: tile engine and movement, blocks (amber, Glut-Ei, Chili-Schote, brittle, ice), wētā, snow raptors and frost pteros, hearts, fire breath and the roar; gamepad-style touch controls; one level. Story: [docs/STORY.md](docs/STORY.md).
 
 ## Play
 Online: https://saschaandresgrimm.github.io/dino-abenteuer/ (on the iPad: Share → Add to Home Screen, then it also works offline).
@@ -12,13 +12,16 @@ Locally:
 npm run serve   # then open http://localhost:8766
 ```
 
+One player controls everything. The tablet controls are laid out like a gamepad: d-pad on the left, four buttons in a diamond on the right, in the same places as on a controller.
+
 | | Keyboard | Gamepad | Tablet |
 |---|---|---|---|
-| Move | ← → or A D | stick / d-pad | arrow buttons bottom left |
-| Run | hold Shift, J or X | hold X | hold a direction (ring lights up) |
-| Jump (hold = higher) | Space, ↑, W or K | A / B | big button bottom right |
-| Fire breath (with the Chili-Schote) | press Shift, J or X | press X | flame button |
-| Fabio's roar | E or B | Y or a shoulder button | Fabio's face in the middle |
+| Move | ← → or A D | stick / d-pad | d-pad (slide to turn) |
+| Run (hold) | Shift, J or X | left button (X) | left button |
+| Jump (hold = higher) | Space, ↑, W or K | bottom button (A), also right (B) | bottom button |
+| Running jump | both together | both together | rest the thumb between left and bottom |
+| Fire breath (with the Chili-Schote) | press Shift, J or X | press X | press the left button |
+| Roar | E or B | top button (Y) or a shoulder | top button |
 | Pause | P / Esc | Start | pause button top right |
 | Restart | R | | pause menu |
 

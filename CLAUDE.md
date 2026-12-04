@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Dino-Abenteuer (repo `dino-abenteuer`): a German-language 2D side-scrolling platformer for Oli (10), spin-off of Dino-Advent (`../dino-advent`). Rex carries Oli and Fabio; free movement left/right, running, variable jumps, hand-made tile levels. Original game in the platformer genre: never copy names, characters, art, music or levels of existing games. Plain scripts in `js/` (no modules, no build), no runtime dependencies. Read `docs/ARCHITECTURE.md` before larger changes.
+Dino-Abenteuer (repo `dino-abenteuer`): a German-language 2D side-scrolling platformer for Oli (10), spin-off of Dino-Advent (`../dino-advent`). Rex carries Oli and Fabio (one player controls everything); free movement left/right, running, variable jumps, hand-made tile levels. Original game in the platformer genre: never copy names, characters, art, music or levels of existing games. Plain scripts in `js/` (no modules, no build), no runtime dependencies. Read `docs/ARCHITECTURE.md` before larger changes.
 
 ## Commands
 ```bash
@@ -24,7 +24,8 @@ Playwright needs Node 20+ (`/opt/homebrew/bin/node` on the dev Mac; the default 
 - Logical size 960×540, `TILE = 48`. World coordinates: the player body `G.p` has `x` = centre, `y` = feet; screen = world − `G.cam`.
 - Levels are text tile maps in `js/levels.js` (legend at the top of the file). Keep every jump the main path needs within a standing jump (4 tiles up, 3 tiles across) or offer a bridge/step; running jumps (5 up, 7 across) are for shortcuts and extra amber.
 - All tuning numbers live in `PHYS`, `REX`, `CAM` (`js/play.js`) and the touch layout in `PAD`/`JUMP_BTN` (`js/input.js`). Change them there, never inline; `tests/physics.spec.js` pins the jump heights and speeds.
-- Input goes through `pollInput()` only (keyboard, gamepad, touch merged). Touch has no run button: holding a direction for `RUN_HOLD` s runs. Fire = a press of the run button (keyboard/gamepad) or the flame button (touch, only shown with the Chili-Schote). Fabio's roar has its own button (touch: `ROAR_BTN`, his face, bottom centre) and must stay usable by a 4-year-old: big, no timing needed, never required to finish a level.
+- **One player** controls everything (concept change after phase 2: no second-player button for Fabio). Fabio still rides along and roars in the story; the player triggers the roar.
+- Input goes through `pollInput()` only (keyboard, gamepad, touch merged). The touch layout copies a gamepad: d-pad left (`DPAD`), face-button diamond right (`FACE`, `FACE_BTNS`: bottom jump, left run/fire, top roar, right free for later), the same roles as the gamepad buttons. Fire = a press of the run button. A finger resting between run and jump presses both. The roar is never required to finish a level.
 - Never put a flying enemy over a jump the main path needs, and leave roar cooldown time (`ROAR.cd`) between enemies that a player would roar at.
 - Never use `Math.random()` for level content or enemy behaviour (use `hash()`); effects may use it.
 - A new enemy kind needs: an entry in `ENEMY` and `ENEMY_CHARS` (`js/enemies.js`, `js/world.js`), its movement in `updateEnemies` (walkers turn at ledges and walls via `groundAhead`/`wallAhead`), a drawing in `drawEnemies`, a bot rule in `tests/levels.spec.js` if jumping over it is not enough, and the character in the map check there.

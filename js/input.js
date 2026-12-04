@@ -3,22 +3,24 @@
 // =====================================================================
 // Input
 // =====================================================================
+// One player controls everything. The touch layout copies a gamepad, so tablet and controller feel the same:
+// a d-pad on the left, four face buttons in a diamond on the right (bottom jump, left run/fire, top roar, right free for later).
 // Keyboard: arrows / A D move, Space / Up / W / K jump, Shift / J / X run (a press also breathes fire),
-//           E / B roar (Fabio), P / Esc pause, R restart.
-// Gamepad (standard mapping): stick or d-pad moves, A or B jumps, X runs and breathes fire, Y or a shoulder button roars, Start pauses.
-// Touch: two arrow buttons bottom left (slide between them), a big jump button bottom right, the fire button next to it
-//        (only with the Chili-Schote) and Fabio's roar button in the middle (big enough for a 4-year-old).
-//        Holding a direction for RUN_HOLD seconds switches to running, so a tablet needs no run button.
-const RUN_HOLD = 0.45;
-const PAD = { l: { x: 92, y: 470 }, r: { x: 222, y: 470 }, rad: 56, mid: 157 }; // touch arrows (logical coords)
-const JUMP_BTN = { x: 862, y: 458, rad: 66 };
-const FIRE_BTN = { x: 730, y: 478, rad: 46 };
-const ROAR_BTN = { x: 480, y: 476, rad: 50 };
+//           E / B roar, P / Esc pause, R restart.
+// Gamepad (standard mapping): stick or d-pad moves, bottom (A) or right (B) face button jumps, left (X) runs and breathes fire,
+//           top (Y) or a shoulder button roars, Start pauses.
+// Touch: the d-pad reads the finger's offset from its centre (slide between left and right without lifting).
+//        A finger on the face buttons can roll from one to the next; resting on the gap between run and jump presses both,
+//        like a thumb on a real gamepad (run-jump).
+const DPAD = { x: 130, y: 432, arm: 64, w: 56, dead: 14 }; // centre, arm length and width, dead zone (logical coords)
+const FACE = { x: 836, y: 424, gap: 70, rad: 38, slack: 16 }; // diamond centre, distance to each button, button radius, extra hit radius
+const FACE_BTNS = { jump: [0, 1], run: [-1, 0], roar: [0, -1], free: [1, 0] }; // direction from the centre, times FACE.gap
+function facePos(name) { const [dx, dy] = FACE_BTNS[name]; return { x: FACE.x + dx * FACE.gap, y: FACE.y + dy * FACE.gap }; }
 const keys = {};
 let kbJumpEdge = false, kbPauseEdge = false, kbRestartEdge = false, kbFireEdge = false, kbRoarEdge = false;
 let touchMode = false; // show the touch controls once the screen was touched; keyboard or gamepad hides them
-const touches = new Map(); // pointerId -> { zone: 'pad' | 'jump', x, y }
-let holdDir = 0, holdT = 0, gpPrev = {};
+const touches = new Map(); // pointerId -> { zone: 'dpad' | 'face', x, y, held: Set of face buttons under the finger last frame }
+let gpPrev = {};
 
 const JUMP_KEYS = ['Space', 'ArrowUp', 'KeyW', 'KeyK'], RUN_KEYS = ['ShiftLeft', 'ShiftRight', 'KeyJ', 'KeyX'], ROAR_KEYS = ['KeyE', 'KeyB'];
 window.addEventListener('keydown', e => {
@@ -39,14 +41,17 @@ window.addEventListener('keyup', e => { keys[e.code] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; touches.clear(); });
 
 function toLogical(e) { return { x: (e.clientX - OX) / SC, y: (e.clientY - OY) / SC }; }
-function touchZone(p) { // which on-screen control a finger is on; generous areas, small hands miss
-  const near = (b, extra) => Math.hypot(p.x - b.x, p.y - b.y) < b.rad + extra;
-  if (near(ROAR_BTN, 26)) return 'roar';
-  if (G && G.p.fire && near(FIRE_BTN, 18)) return 'fire';
-  if (p.y > H - 170 && p.x < PAD.r.x + PAD.rad + 50) return 'pad';
-  if (p.y > H - 200 && p.x > W - 250) return 'jump';
+function touchZone(p) { // which control a finger belongs to; generous areas, small hands miss
+  if (Math.hypot(p.x - DPAD.x, p.y - DPAD.y) < DPAD.arm + 70) return 'dpad';
+  if (Math.hypot(p.x - FACE.x, p.y - FACE.y) < FACE.gap + FACE.rad + 40) return 'face';
   return null;
 }
+function facesUnder(t) { // the face buttons under a finger (two when it rests between them)
+  const out = new Set();
+  for (const n of ['jump', 'run', 'roar']) { const b = facePos(n); if (Math.hypot(t.x - b.x, t.y - b.y) < FACE.rad + FACE.slack) out.add(n); }
+  return out;
+}
+function dpadDir(t) { const dx = t.x - DPAD.x; return dx < -DPAD.dead ? -1 : dx > DPAD.dead ? 1 : 0; }
 canvas.addEventListener('pointerdown', e => {
   audioUnlock(); e.preventDefault();
   const p = toLogical(e);
@@ -54,7 +59,7 @@ canvas.addEventListener('pointerdown', e => {
   if (hitButtons(p.x, p.y)) return;
   if (uiTap(p)) return;
   const z = e.pointerType !== 'mouse' || touchMode ? touchZone(p) : null;
-  if (z) { touches.set(e.pointerId, { zone: z, x: p.x, y: p.y, fresh: true }); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not supported: moves still arrive */ } }
+  if (z) { touches.set(e.pointerId, { zone: z, x: p.x, y: p.y, held: new Set() }); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not supported: moves still arrive */ } }
 });
 canvas.addEventListener('pointermove', e => { const t = touches.get(e.pointerId); if (t) { const p = toLogical(e); t.x = p.x; t.y = p.y; } });
 const endTouch = e => touches.delete(e.pointerId);
@@ -63,7 +68,7 @@ canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointer
 function firstPad() { const list = navigator.getGamepads ? navigator.getGamepads() : []; for (const g of list) if (g && g.connected) return g; return null; }
 
 // Builds this frame's input: { x: -1|0|1, run, jump (held), jumpEdge, fireEdge, roarEdge, pause, restart }
-function pollInput(dt) {
+function pollInput() {
   const k = c => !!keys[c];
   let x = (k('ArrowRight') || k('KeyD') ? 1 : 0) - (k('ArrowLeft') || k('KeyA') ? 1 : 0);
   let run = RUN_KEYS.some(k), jump = JUMP_KEYS.some(k), jumpEdge = kbJumpEdge, pause = kbPauseEdge, restart = kbRestartEdge, fireEdge = kbFireEdge, roarEdge = kbRoarEdge;
@@ -81,18 +86,13 @@ function pollInput(dt) {
     if (gs && !gpPrev.s) pause = true;
     gpPrev = { j: gj, r: gr, o: go, s: gs };
   }
-  let touchDir = 0;
   for (const t of touches.values()) {
-    if (t.zone === 'pad') touchDir = t.x < PAD.mid ? -1 : 1;
-    else if (t.zone === 'jump') { jump = true; if (t.fresh) jumpEdge = true; }
-    else if (t.zone === 'fire') { if (t.fresh) fireEdge = true; }
-    else if (t.zone === 'roar') { if (t.fresh) roarEdge = true; }
-    t.fresh = false;
+    if (t.zone === 'dpad') { const d = dpadDir(t); if (d) x = d; continue; }
+    const now = facesUnder(t), fresh = n => now.has(n) && !t.held.has(n); // a button the finger just reached counts as a press
+    if (now.has('jump')) { jump = true; if (fresh('jump')) jumpEdge = true; }
+    if (now.has('run')) { run = true; if (fresh('run')) fireEdge = true; }
+    if (fresh('roar')) roarEdge = true;
+    t.held = now;
   }
-  if (touchDir) {
-    x = touchDir;
-    if (touchDir === holdDir) holdT += dt; else { holdDir = touchDir; holdT = 0; }
-    if (holdT > RUN_HOLD) run = true;
-  } else { holdDir = 0; holdT = 0; }
   return { x, run, jump, jumpEdge, fireEdge, roarEdge, pause, restart };
 }

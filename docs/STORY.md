@@ -7,7 +7,7 @@ Sequel to Dino-Advent. There the Krallenkönig stole the golden egg because his 
 
 Deep inside the volcano of the dino island beats the **Feuerherz**, a glowing stone that keeps the island warm. One morning it is grey and the island starts to freeze: **Graf Frostzahn**, a vain sabre-toothed cat, has stolen its seven **Glutsteine** to make winter last forever, so that his ice palace never melts. He has posted a henchman with each stone, and he has talked the cold, lonely Krallenkönig into helping him ("Hilf mir, dann wird dir nie mehr kalt.").
 
-{oli} steers, {fabio} is the Brüll-Chef, {rex} runs, Chili and {baby} come along. Kiwi, their friend from Dino-Advent, knows the way across the island, which looks a lot like Aotearoa New Zealand: fern forests, glow-worm caves, geysers, the Alps and the fjords.
+{oli} steers, {fabio} is the Brüll-Chef, {rex} runs, Chili and {baby} come along. One player controls everything (Rex, the fire breath and Fabio's roar); Fabio is a character, not a second player. Kiwi, their friend from Dino-Advent, knows the way across the island, which looks a lot like Aotearoa New Zealand: fern forests, glow-worm caves, geysers, the Alps and the fjords.
 
 ## What the story carries (for the parents)
 The Krallenkönig arc mirrors a bully at school, on purpose but never spelled out:
@@ -19,7 +19,7 @@ The Krallenkönig arc mirrors a bully at school, on purpose but never spelled ou
 ## Characters
 | Who | Role | Notes |
 |---|---|---|
-| {rex} with {oli} and {fabio} | Heroes | {fabio}'s roar (Brüll) is a story tool: it wakes, shakes and calls |
+| {rex} with {oli} and {fabio} | Heroes | {fabio}'s roar (Brüll) is a story tool: it wakes, shakes and calls; the player triggers it |
 | Chili | Rabbit sidekick | Speech bubbles, cheers, hints |
 | {baby} | Secret sniffer | Gets restless near a hidden exit (sound first, Fabio cannot read) |
 | Kiwi | Guide | Waits on the world map at each new world and points the way |
@@ -33,7 +33,7 @@ How the Krallenkönig helps once he is a friend (worlds 4 to 8), always with his
 - **Climbs** up ice walls and lowers a vine for Rex.
 - **Digs** a tunnel or uncovers a buried switch.
 - **Knocks over** a frozen tree so it falls across a chasm as a bridge.
-- In the levels he appears at a fixed spot (a "Krallen-Stelle"); Fabio's roar calls him. So Fabio also gets a job in these scenes.
+- In the levels he appears at a fixed spot (a "Krallen-Stelle"); Fabio's roar calls him.
 
 NZ animals as helpers (one per world, they hand out hints, open shortcuts or give power-ups): kiwi, tuatara, little blue penguins (Zwergpinguine), Hector's dolphin (Hector-Delfin), kākāpō, kea, takahē. NZ animals as harmless enemies: wētā (stompable, hop away), weka (a cheeky thief that runs off with amber; catch it to get it back). Frost creatures are Frostzahn's own: snow raptors, ice beetles, frost bats.
 
@@ -91,7 +91,7 @@ Each world: 4 levels plus a fortress with the boss who holds the Glutstein. Brin
 | Glut-Ei | Rex grows big and warm, one extra hit | A spark of the Feuerherz; Opa Tua gives the first one |
 | Chili-Schote | Fire breath: melts ice blocks, thaws enemies and geysers | Chili's favourite food |
 | Feder | Glide (hold jump in the air), rides updrafts | Kea Kiki's sorry gift in world 6 |
-| Brüll ({fabio}) | Shakes frost off trees, stuns enemies, wakes helpers, lights glow-worms | Always available, cooldown |
+| Brüll ({fabio}) | Shakes amber out of trees, stuns enemies, wakes helpers, lights glow-worms | Always available, cooldown, top face button |
 
 ## Secrets
 - {baby} sniffs and wiggles near a hidden exit (sound cue that grows louder, then a visible wiggle). Secret exits open shortcuts on the map and lead to Göttis Schätze.

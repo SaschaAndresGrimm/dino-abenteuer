@@ -18,7 +18,7 @@ function uiConfirm() {
 function step(dt) {
   T += dt; DT = dt;
   if (window.updateReady && G && G.intro) { window.updateReady = false; location.reload(); return; } // new release: reload while nothing is going on
-  const raw = testOverride ? Object.assign({ x: 0, run: false, jump: false, jumpEdge: false, fireEdge: false, roarEdge: false, pause: false, restart: false }, testOverride) : pollInput(dt);
+  const raw = testOverride ? Object.assign({ x: 0, run: false, jump: false, jumpEdge: false, fireEdge: false, roarEdge: false, pause: false, restart: false }, testOverride) : pollInput();
   if (testOverride) testOverride.jumpEdge = testOverride.fireEdge = testOverride.roarEdge = false;
   if (scene === 'play') stepPlay(dt, raw);
 }
