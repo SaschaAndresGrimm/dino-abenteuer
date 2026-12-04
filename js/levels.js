@@ -13,12 +13,21 @@
 //          i signpost (its hint comes from the level's signs list, left to right)   k feather (Feder: glide)
 //          1-9 hollow tree stump top, 2 cells wide ("11"); O = more trunk below. Down on a stump leads to the stump with the same
 //          number in another area (def.areas: e.g. a cave). Area maps use the same legend.
+//          K giant kauri trunk (solid)   D boss gate (the one before Z shuts when the fight starts, the one after opens when the boss is beaten)
+//          Z the boss's spot   y weka (steals amber, harmless)   u Opa Tua, q Kiwi (helpers: they talk like a signpost, texts from signs)
+//          g Glutfunke (3 per level)   j bounce fern   s snow cannon (fires left)   H plank moving right from here, V lift moving up from
+//          here (a run of H/V/L = one platform)   x invisible stop for planks and lifts   L dry branch (drops when stood on)
+//          X switch block   N red block (solid until switched)   n blue block (solid after switching)   Y hidden block (amber)
+//          W wall you can walk through (looks like ground)   e bridge piece that appears in the boss's second phase
+// Level options: chase: { from, to } (tiles) a giant snowball chases Rex; rise: { from, top } icy water rises up to row top.
 // Blocks Rex should bump go 3 rows above the ground he stands on: 2 free rows fit Rex, small and big.
+// id: the save key and the map plate (MAP_NODES in map.js). skills: which moves are on (default all).
+const W1_SKILLS = { double: true, duck: true, pound: true, glide: false }; // world 1: no Feder yet (Kea Kiki gives it in world 6)
 const LEVELS = [
   {
     // The feature course: every move once, each announced by a signpost. The main path needs only running, jumping and the
     // double jump; ducking, the Stampfer, fire, the roar, gliding, dropping through bridges and the cave are side rewards.
-    name: 'Übungs-Pfad', theme: 'jungle',
+    id: 'uebung', name: 'Übungs-Pfad', theme: 'jungle',
     signs: [
       'Hallo! Drück {move} zum Laufen und {jump} zum Springen. Menü: oben rechts.',
       'Halte {run} gedrückt und spring: so kommst du viel weiter!',
@@ -73,5 +82,179 @@ const LEVELS = [
       '##############################################################',
       ],
     }],
+  },
+  // 1-1: bounce ferns (j). Introduce (a fern under an amber column), develop (8-high walls, a fern on a pillar), twist (hidden blocks,
+  // Stampfer on a fern, a wētā guarding a fern, a fern on a stone over a pit), test (a fern chain over a long pit). Opa Tua gives the Glut-Ei;
+  // at the goal the Krallenkönig runs off with a Glutstein.
+  {
+    id: 'w1-1', name: 'Kauri-Wald', theme: 'jungle', outro: 'king', skills: W1_SKILLS,
+    signs: [
+      'Kia ora, ihr zwei! Ich bin Kiwi. Lauf mit {move} und spring mit {jump}!',
+      'Ich bin Opa Tua. Ich kenne noch die echten Dinos! Spring von unten an den Ei-Block.',
+      'Ein Hüpf-Farn! Spring drauf. Halte {jump} gedrückt, dann fliegst du noch höher.',
+      'Mach über dem Farn einen Stampfer mit {down}: Super-Sprung!',
+    ],
+    map: [
+      '',
+      '                                                                                                 g',
+      '                                                                                                ####',
+      '',
+      '                                               ooo                                                                  ooo        ooo                       ooo',
+      '                                      g              w   t                                                      f                                ooo             ooo',
+      '                                o            #################                                              #############',
+      '                                o            #################      ooo          YYY                        #############',
+      '                                o            #################                                              #############   j',
+      '                                o            #################                                              #############   SS',
+      '                                o            #################                                              #############                             j',
+      '            A A         E       o            #################       j                                      #############                     j       ##      j',
+      '                                             ###########    WW       ##                                     #############                     ##      ##      ##                SS',
+      '  P  q  f        w   u      i   j     j    j ###########og  WWooo    ##      C    j     i    j          w j #############              C      ##      ##      ##         b  G   SS',
+      '##################################################################   ##   ###############################################           ########  ##      ##      ##       ###############',
+      '##################################################################   ##   ###############################################           ########  ##      ##      ##       ###############',
+      '##################################################################   ##   ###############################################           ########  ##      ##      ##       ###############',
+    ],
+  },
+  // 1-2: Frostzahn's snowballs (s). Introduce (one cannon on a low hill), develop (climb steps against the balls), twist (balls bowl
+  // over the raptors), test (the giant snowball chases Rex down the hills: chase).
+  {
+    id: 'w1-2', name: 'Farn-Hügel', theme: 'jungle', chase: { from: 134, to: 181 }, skills: W1_SKILLS,
+    signs: [
+      'Frostzahns Schneekanone! Spring über die Schneebälle oder hüpf drauf.',
+      'Die Schneebälle werfen sogar Raptoren um! Warte auf den richtigen Moment.',
+      'Hohe Wand! Drück {jump} in der Luft nochmal: Doppelsprung!',
+    ],
+    map: [
+      '                                                         g',
+      '                                                                                                  g',
+      '                                                     oo',
+      '                                                             s',
+      '                                                    ###########',
+      '                                                    ###########                                                                                                 g',
+      '                                                ###############                                                          ooo',
+      '                                                ###################                                                    w                                                                    f      G',
+      '                                            #######################           II                 YYY       s       ###########                                                           ###################',
+      '              ooo                s          #######################       F                            ######      ###########                   ooo                           ooo       ###################',
+      '                            #######     ###############################                   S            ######      ###########       #####                 ###        ooo             ######################',
+      '  P  q   f                  #######     ###############################           C   i   S   r    r   ######   i  ###########   C   #########         w   ###            w           ######################',
+      '#################################################################################################################################################   ############   ############   ##########################',
+      '#################################################################################################################################################   ############   ############   ##########################',
+      '#################################################################################################################################################   ############   ############   ##########################',
+    ],
+  },
+  // 1-3: moving and falling platforms. Introduce (a plank over a shallow ditch, a lift), develop (planks across canopy gaps,
+  // a second lift), twist (dry branches that drop, a plank that ends at branches), test (plank, rising branches, down to the floor).
+  {
+    id: 'w1-3', name: 'Baumkronen', theme: 'jungle', skills: W1_SKILLS,
+    signs: [
+      'Die Lianen-Bretter fahren hin und her. Warte, bis eins da ist, und steig auf!',
+      'Trockene Äste brechen ab, wenn du drauf stehst. Lauf schnell weiter!',
+    ],
+    map: [
+      '                                                                     g',
+      '                                                                                                                  oo',
+      '                                                                    YYY',
+      '                                                    xxoo                                                          LL KK=====',
+      '                        g                             KK=====    ooo    oo  o                         ooo      LL    KK',
+      '                                                      KK             i                           C          LL       KK',
+      '                              ooo            ooo      KK     KKHH    KKLLL LLL  LL KKHH    LLLL  KKHH     KK         KK',
+      '                        xx                        C   KK     KK      KK            KK            KK       KK         KK     KK',
+      '                          KKHH    KK====KKHHH     KKVVKK     KK      KK            KK            KK       KK         KK     KK',
+      '                          KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK',
+      '                          KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK',
+      '                          KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK',
+      '                          KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK=====    #######',
+      '              ooo         KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK         ##   WW',
+      '  P  q                    KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK         ## g WWooow   f    G',
+      '############HH    ######VVKK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK     #################################',
+      '##########################KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK     #################################',
+      '##########################KK      KK    KK        KK  KK     KK      KK            KK            KK       KK         KK     KK  KK     #################################',
+    ],
+  },
+  // 1-4: switch blocks (X swaps the red N and blue n blocks). Introduce (a red wall), develop (a blue bridge appears, a blue
+  // wall, a red bridge), twist (a switch in the floor: Stampfer), test (wall and bridge in quick turns). The stump is a secret
+  // shortcut through a cave. Wekas steal amber throughout.
+  {
+    id: 'w1-4', name: 'Weka-Wiese', theme: 'jungle', skills: W1_SKILLS,
+    signs: [
+      'Rote und blaue Blöcke! Stoss den Schalter von unten an, dann tauschen sie.',
+      'Der Schalter liegt im Boden! Spring hoch und drück {down}: Stampfer!',
+      'Ein hohler Baumstumpf! Stell dich drauf und drück {down}.',
+    ],
+    map: [
+      '',
+      '',
+      '                  N                         n                              N                  n                   N',
+      '                  N                  N      n                              N                  n                   N',
+      '                  N                 NgN     n                              N                  n                   N',
+      '                  N                  N      n                              N                  n                   N',
+      '                  N  ooo                    n                              N                  n                   N',
+      '               X  N  nnn                 X  n                              N               X  n                X  N',
+      '                  N           ooo           n                              N     ooo          n                   N                      #######',
+      '                  N                         n                              N                  n                   N                      ###   Wooo',
+      '  P  q     y      N                         n             C  y   i         N                  n     y     i 11    N            22  r  y  ### g W    G',
+      '############################nnnnnnn#############NNNNNNN###############X########nnnnnnn############NNNNNNN#############nnnnnnn#########################',
+      '############################       #############       ########################       ############       #############       #########################',
+      '############################       #############       ########################       ############       #############       #########################',
+    ],
+    areas: [{
+      theme: 'cave',
+      signs: [
+        'Psst, eine Höhle! Duck dich mit {down}. Und unter dem hellen Boden glüht etwas.',
+      ],
+      map: [
+        '############################################################',
+        '############################################################',
+        '                      ######',
+        '                      ######',
+        '                      ######',
+        '                      ######',
+        '                      ######',
+        '            ooooo     ######    A A A    h',
+        '                      ######',
+        '   11  m i        w   oooooo  m       w         m   22 m',
+        '############################################BB##############',
+        '############################################go##############',
+        '############################################################',
+      ],
+    }],
+  },
+  // 1-F: climb the flooding tower (rise), then Frost-Raptor Zack. In his second phase bridges appear in the arena (e).
+  {
+    id: 'w1-f', name: 'Farn-Festung', theme: 'fort', boss: 'zack', rise: { from: 25, top: 13 }, skills: W1_SKILLS,
+    signs: [
+      'Frostzahn hat den Turm geflutet! Wenn das Eiswasser steigt: klettere schnell nach oben.',
+    ],
+    map: [
+      '########################                                       ###############################',
+      '########################                                       ###############################',
+      '########################                                  g    ###############################',
+      '########################                                       D                  D',
+      '########################                                       D                  D',
+      '########################                                       D                  D',
+      '########################                                       D  eee        eee  D',
+      '########################                                       D                  D',
+      '########################                                    C  D             Z    D   f  G',
+      '########################                                ######################################',
+      '########################                           oo   ######################################',
+      '########################                                ######################################',
+      '########################                          ####         ###############################',
+      '########################                     oo                ###############################',
+      '########################                                       ###############################',
+      '########################                    ####               ###############################',
+      '########################     g         oo                      ###############################',
+      '########################               Cw                      ###############################',
+      '########################              ####                     ###############################',
+      '##############     #####         oo                            ###############################',
+      '##############  g  #####                                       ###############################',
+      '##############     #####        ####                           ###############################',
+      '################W#######   oo                                  ###############################',
+      '################W#######                                       ###############################',
+      '                o         ####                                 ###############################',
+      '                o                                              ###############################',
+      '  P  q      r   o                                              ###############################',
+      '########################                                       ###############################',
+      '##############################################################################################',
+      '##############################################################################################',
+    ],
   },
 ];

@@ -2,7 +2,7 @@
 
 A 2D side-scrolling platformer in the browser, a spin-off of [Oli & Fabios Dino-Advent](../dino-advent). Rex carries Oli and Fabio through hand-made jungle levels: run, jump, collect amber, reach the goal gate.
 
-Status: **phase 2**: tile engine and movement, blocks (amber, Glut-Ei, Chili-Schote, brittle, ice), wētā, snow raptors and frost pteros, hearts, fire breath and the roar, double jump, ducking, Stampfer, gliding with the Feder, dropping through bridges, tree stumps down into a glow-worm cave; gamepad-style touch controls; one feature course (Übungs-Pfad) with a signpost before every move. Story: [docs/STORY.md](docs/STORY.md).
+Status: **world 1, second pass**: a world map with the Farn-Dschungel, each level built around one idea (bounce ferns, Frostzahn's snowballs and a giant snowball chase, moving and falling platforms in the tree tops, switch blocks, a tower climb against rising water) and the Farn-Festung with the boss Frost-Raptor Zack; three hidden Glutfunken per level; plan in [docs/WORLD1.md](docs/WORLD1.md), design rules in [docs/DESIGN.md](docs/DESIGN.md). Also the weka thief, Opa Tua and Kiwi as helpers. Before that, phase 2: tile engine and movement, blocks (amber, Glut-Ei, Chili-Schote, brittle, ice), wētā, snow raptors and frost pteros, hearts, fire breath and the roar, double jump, ducking, Stampfer, gliding with the Feder, dropping through bridges, tree stumps down into a glow-worm cave; gamepad-style touch controls; one feature course (Übungs-Pfad) with a signpost before every move. Story: [docs/STORY.md](docs/STORY.md).
 
 ## Play
 Online: https://saschaandresgrimm.github.io/dino-abenteuer/ (on the iPad: Share → Add to Home Screen, then it also works offline).
@@ -28,7 +28,8 @@ One player controls everything. The tablet controls are laid out like a gamepad:
 | Drop through a bridge | ↓ + jump | down + A | down + bottom button |
 | Glide (with the Feder) | hold jump while falling | hold A | hold the bottom button |
 | Into a tree stump | ↓ while standing on it | d-pad down | d-pad down |
-| Menu (continue, controls, restart) | P / Esc | Start | Menü button top right |
+| Map: walk / enter a level | ← → / Space | d-pad / A | tap a plate |
+| Menu (continue, controls, restart, back to the map) | P / Esc | Start | Menü button top right |
 | Restart | R | | menu |
 
 ## Develop

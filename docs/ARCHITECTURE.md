@@ -11,10 +11,13 @@ Plain JavaScript in `js/*.js`, loaded by `index.html` in this order (one shared 
 | `audio.js` | Small Web Audio synth: `tone`, `noise`, `SFX` |
 | `levels.js` | `LEVELS`: hand-made tile maps (legend in the file) |
 | `world.js` | `parseLevel` (level → areas + total amber), `parseArea` (map → grid + amber, enemies, items, decoration, signs, stumps, checkpoints, start, goal), `tileAt`, `moveBody` (tile collision) |
+| `boss.js` | Boss fights: `ZACK` tuning, `newBoss`, `updateBoss` (wait, intro, idle/walk home, telegraph, charge, leap, dizzy, hurt, KO), gates (`setGates`), icicles, `bossRoared`, `bossRespawn`, `bossDefeated` (Glutstein) |
 | `enemies.js` | `ENEMY` table, `updateEnemies` (wake-up, hop/patrol/fly, cliff turn, stun), `touchEnemy` (stomp or hurt), `knock`; items (`newItem`, `updateItems`, `collect`); blocks (`hitBlock`, bump animation); fire breath (`FIRE`, `breathFire`, `updateShots`, `meltAt`); Fabio's roar (`ROAR`, `roar`, `updateRoar`, `TREE_AMBER`); pop-ups |
+| `gadgets.js` | The level toolbox from `docs/DESIGN.md`: movers/lifts and falling branches (`L.plats`, `updatePlats`, `carryPlayer`, `platLand`, `resetPlats`), bounce ferns (`springCheck`), switch blocks (`flipSwitch`, `unstick`), Glutfunken (`sparkPickups`), snow cannons and snowballs (`updateCannons`, `updateSnowball`, `clearSpawned`), set pieces from the level definition (`newSetPieces`, `updateSetPieces`, `resetSetPieces`: snowball chase, rising water) and their drawing |
 | `input.js` | `pollInput()`: keyboard, gamepad and touch merged into `{ x, down, run, jump, jumpEdge, fireEdge, roarEdge, pause, restart }`; gamepad-style touch layout (`DPAD`, `FACE`, `facePos`, `facesUnder`, `dpadDir`, `dpadDown`); `lastKind` and the per-device button names for hints (`BTN_NAMES`, `BTN_SHORT`, `btnText`) |
 | `play.js` | `PHYS`/`REX`/`REX_BIG`/`MOVES` tuning, `updatePlayer` (double jump, duck, drop-through, Stampfer, glide), `poundLand`, level flow (`startLevel`, `setArea`, `stepPlay`, pickups, checkpoints, falling out, `finishLevel`), tree-stump warps (`WARP`, `stumpUnder`, `startWarp`, `updateWarp`), signposts (`nearSign`), health (`hurt`, `grow`, `respawn`), camera (`CAM`) |
 | `draw.js` | Parallax backdrop (jungle, glow-worm cave), cached tile sprites, decoration, stumps, signposts and the sign hint, feather, checkpoints, goal gate, amber, Rex (duck, Stampfer flip, glide feathers), HUD, touch controls, start card, menu with the controls page, results |
+| `map.js` | World map scene: `MAP_NODES`, `nodeOpen`, walking (`mapStep`, `stepMap`), `goMap`, the cached island art, plates, the start card (`drawTitle`) |
 | `main.js` | Fixed-step loop (`step` at 1/60 s, `draw`), UI taps, test hook `window.__game` |
 
 ## Movement
@@ -49,5 +52,5 @@ Tiles are painted once per look (open sides, depth, variant) into small canvases
 1. **Prototype** (done): tile engine, movement feel, camera, keyboard/gamepad/touch, one level, tests. The level became the Übungs-Pfad: every move with a signpost, plus a cave through tree stumps; menu with a controls page.
 2. **Core** (done): blocks (amber, egg, brittle), wētā and snow raptor, Glut-Ei (big Rex, one extra hit), hearts and hurt.
 2b. **Core, part 2** (done): Chili-Schote with fire breath, ice blocks, Fabio's roar, frost ptero. The Krallenkönig helper spots follow with world 4.
-3. **World 1 (Farn-Dschungel, see STORY.md):** 4 levels + boss fortress (Frost-Raptor Zack), overworld map with paths, save progress.
+3. **World 1 (Farn-Dschungel, see STORY.md and WORLD1.md):** first pass done: world map with plates and saved progress, levels 1-1 to 1-4, the Farn-Festung with Frost-Raptor Zack, the weka, Opa Tua and Kiwi as talking helpers, kauri trunks, fortress look, the Krallenkönig outro after 1-1. Next: play-test with Oli and Fabio, then art detail for this world, Götti dialogs, music.
 4. **Later:** more worlds, secret exits, story with Götti and the Krallenkönig, music (song engine from Dino-Advent), shop.

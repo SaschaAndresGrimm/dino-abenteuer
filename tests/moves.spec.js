@@ -183,11 +183,11 @@ test('the menu pauses the game, shows the controls and closes again', async ({ p
   const r = await page.evaluate(() => {
     __game.start(0); const g = __game.G;
     __game.input({ pause: true }); __game.steps(1); __game.input({});
-    const open = !!g.menu, x0 = g.p.x; __game.input({ x: 1 }); __game.steps(30); const frozen = g.p.x === x0;
-    g.menu.page = 'controls'; g.menu.back = 'main'; __game.input({}); __game.steps(1);
-    __game.input({ x: 1 }); __game.steps(1); const kind = g.menu.kind; __game.input({});
-    __game.input({ roarEdge: true }); __game.steps(1); const page = g.menu && g.menu.page;
-    __game.input({ jump: true, jumpEdge: true }); __game.steps(1); const closed = !g.menu;
+    const open = !!__game.menu, x0 = g.p.x; __game.input({ x: 1 }); __game.steps(30); const frozen = g.p.x === x0;
+    __game.menu.page = 'controls'; __game.menu.back = 'main'; __game.input({}); __game.steps(1);
+    __game.input({ x: 1 }); __game.steps(1); const kind = __game.menu.kind; __game.input({});
+    __game.input({ roarEdge: true }); __game.steps(1); const page = __game.menu && __game.menu.page;
+    __game.input({ jump: true, jumpEdge: true }); __game.steps(1); const closed = !__game.menu;
     __game.steps(3); return { open, frozen, kind, page, closed, jumped: !g.p.onGround };
   });
   expect(r.open).toBe(true);

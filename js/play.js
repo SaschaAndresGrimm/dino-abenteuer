@@ -39,7 +39,7 @@ const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 function newPlayer(x, y, big = false, fire = false) {
   const S = big ? REX_BIG : REX;
   return { x, y, py: y, w: S.w, h: S.h, big, fire, fireT: 0, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, buf: 0, jumping: false, ph: 0, sq: 0, skid: false, air: 0, inv: 0, growT: 0,
-    airJumps: 0, duck: false, pound: null, poundT: 0, glide: false, dropT: 0, prevDown: false };
+    airJumps: 0, duck: false, pound: null, poundT: 0, glide: false, dropT: 0, prevDown: false, player: true, plat: null, boost: false };
 }
 const power = p => p.fire ? 2 : p.big ? 1 : 0; // 0 small, 1 Glut-Rex, 2 Feuer-Rex
 const sizeOf = p => p.big ? REX_BIG : REX;
@@ -102,7 +102,8 @@ function updatePlayer(p, dt, inp, L) {
 
   // gravity: soft while the button is held on the way up, hard after letting go or when falling
   if (!p.pound) {
-    let g = p.vy < 0 ? (inp.jump && p.jumping ? PHYS.gUp : PHYS.gCut) : PHYS.gDown;
+    if (p.vy >= 0) p.boost = false;
+    let g = p.vy < 0 ? ((inp.jump && p.jumping) || p.boost ? PHYS.gUp : PHYS.gCut) : PHYS.gDown; // a bounce fern gives the full arc (boost)
     if (inp.jump && p.jumping && Math.abs(p.vy) < PHYS.hangV) g *= PHYS.hangG;
     p.vy = Math.min(p.vy + g * dt, PHYS.fallMax);
     p.glide = !!(p.feather && sk.glide && inp.jump && p.vy > 0 && !p.onGround); // Feder: hold jump while falling
@@ -113,6 +114,9 @@ function updatePlayer(p, dt, inp, L) {
   p.py = p.y;
   p.dropT = Math.max(0, p.dropT - dt);
   const hit = moveBody(L, p, dt, p.dropT > 0);
+  if (springCheck(L, p, inp)) { hit.ground = false; p.plat = null; }
+  else if (!hit.ground && platLand(L, p)) hit.ground = true; // moving platforms and branches (one-way)
+  else if (hit.ground) p.plat = null;
   p.onGround = hit.ground;
   if (hit.ground) {
     if (p.pound === 'fall') { if (poundLand(L, p)) { p.onGround = false; p.vy = MOVES.poundV; } } // smashed through a block: keep falling
@@ -145,7 +149,7 @@ function poundLand(L, p) {
   for (let tx = c0; tx <= c1; tx++) {
     const c = tileAt(L, tx, ty);
     if (c === 'B') { breakBlock(tx, ty); broke = true; }
-    else if (c === 'A' || c === 'E' || c === 'F') hitBlock(tx, ty, true);
+    else if (c === 'A' || c === 'E' || c === 'F' || c === 'X') hitBlock(tx, ty, true);
   }
   if (broke) return true;
   p.pound = null; p.sq = 0.3; G.shake = Math.max(G.shake, 0.25); SFX.pound(); dust(p.x, p.y, 12);
@@ -163,11 +167,14 @@ function startLevel(li) { // li: index into LEVELS, or a level definition (tests
   const def = typeof li === 'number' ? LEVELS[li] : li;
   const level = parseLevel(def), L = level.areas[0];
   const p = newPlayer(L.start.x, L.start.y);
-  G = { li, def, level, area: 0, L, p, skills: def.skills || ALL_SKILLS, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
-    cp: { x: L.start.x, y: L.start.y, area: 0 }, fallT: 0, done: 0, paused: false, menu: null, intro: true, warp: null, sign: null, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
+  G = { li, def, level, area: 0, L, p, sparks: new Array(level.sparkTotal).fill(false), set: newSetPieces(def), skills: def.skills || ALL_SKILLS, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
+    cp: { x: L.start.x, y: L.start.y, area: 0 }, fallT: 0, done: 0, paused: false, warp: null, sign: null, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
     cam: { x: 0, y: 0, look: 110 } };
+  if (def.boss) G.boss = newBoss(def.boss, L);
   snapCamera();
   parts = []; toasts = [];
+  scene = 'play'; menu = null;
+  toast(def.name, '#ffe08a');
 }
 // Switch to another area of the level (main map, cave). Enemies and items keep their state; shots and rings stay behind.
 function setArea(i) {
@@ -220,13 +227,13 @@ function updateWarp(dt) {
 const SIGN_NEAR = 70; // px: the hint shows while Rex stands this close to a sign
 function nearSign(L, p) { return L.signs.find(sg => sg.text && Math.abs(p.x - sg.x) < SIGN_NEAR && Math.abs(p.y - sg.y) < 60) || null; }
 
-function restartLevel() { startLevel(typeof G.li === 'number' ? G.li : G.def); G.intro = false; }
+function restartLevel() { startLevel(typeof G.li === 'number' ? G.li : G.def); }
 
 function stepPlay(dt, raw) {
   if (raw.restart) { restartLevel(); return; }
-  if (raw.pause && !G.done) { if (G.menu) closeMenu(); else if (!G.intro) openMenu(); return; }
-  if (G.menu) { stepMenu(raw); return; }
-  if (G.intro) { if (raw.jumpEdge || raw.x) { G.intro = false; toast(G.def.name, '#ffe08a'); } return; }
+  if (raw.pause && !G.done) { if (menu) closeMenu(); else openMenu(); return; }
+  if (menu) { stepMenu(raw); return; }
+  if (G.done > resultsAt() + 0.2 && raw.jumpEdge) { G.prevJump = true; goMap(); return; } // results: jump = back to the map
   const L = G.L, p = G.p;
   G.t += dt;
   const inp = { x: raw.x, down: !!raw.down, run: raw.run, jump: raw.jump, jumpPressed: raw.jumpEdge || (raw.jump && !G.prevJump), fire: !!raw.fireEdge, roar: !!raw.roarEdge };
@@ -237,12 +244,13 @@ function stepPlay(dt, raw) {
 
   if (G.done) { // walk into the goal gate, then show the results
     G.done += dt;
-    updatePlayer(p, dt, { x: p.x < L.goal.x + 30 ? 1 : 0, run: false, jump: false, jumpPressed: false }, L);
+    updatePlayer(p, dt, { x: L.goal && p.x < L.goal.x + 30 ? 1 : 0, run: false, jump: false, jumpPressed: false }, L);
   } else if (G.fallT > 0) {
     G.fallT -= dt;
     if (G.fallT <= 0) respawn();
   } else {
     const downEdge = inp.down && !p.prevDown; // read before updatePlayer stores it
+    carryPlayer(p, L);
     updatePlayer(p, dt, inp, L);
     const st = downEdge && !p.pound ? stumpUnder(L, p) : null;
     if (st && startWarp(st)) return;
@@ -251,8 +259,14 @@ function stepPlay(dt, raw) {
     if (inp.roar) roar();
     if (p.y - p.h > L.ph + 60) fellOut();
     pickups();
+    sparkPickups(L, p);
   }
+  updatePlats(dt);
+  updateSprings(dt);
+  updateCannons(dt);
+  updateSetPieces(dt);
   updateShots(dt);
+  if (G.boss) updateBoss(dt);
   updateRoar(dt);
   updateItems(dt);
   updateEnemies(dt);
@@ -288,6 +302,10 @@ function respawn() {
   if (G.cp.area !== G.area) setArea(G.cp.area);
   Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.feather = feather; p.inv = 1;
   if (G.ko) { G.hearts = G.maxH; G.ko = false; }
+  if (G.boss) bossRespawn();
+  resetWeka(G.L);
+  for (const A of G.level.areas) { resetPlats(A); clearSpawned(A); }
+  resetSetPieces();
   snapCamera();
 }
 // A hit: fire Rex loses the fire, big Rex shrinks back (no heart lost either time), small Rex loses a heart;
@@ -317,14 +335,20 @@ function powerFire() { // the Chili-Schote: big and fire in one go
   pop(p.x, p.y - p.h - 30, 'Feuer-Rex!');
 }
 
+// The results card waits for an outro (1-1: the Krallenkönig runs off with a Glutstein)
+const OUTRO = { in: [0.3, 0.9], talk: 3.6, out: 4.3 };
+function resultsAt() { return G.def.outro ? OUTRO.out + 0.2 : 1.4; }
 function finishLevel() {
   G.done = 0.0001; SFX.goal();
   burst(G.L.goal.x, G.L.goal.y - 120, 40, ['#ff5a4a', '#ffd34d', '#5ad1ff', '#7fd67a', '#fff'], 420, 500, 7, 1.4);
-  const k = String(G.li), total = G.level.amberTotal;
+  const k = G.def.id, total = G.level.amberTotal;
   G.total = total;
-  if (typeof G.li !== 'number') return; // custom test maps are not saved
+  if (typeof G.li !== 'number' || !k) return; // custom test maps are not saved
+  G.firstWin = !save.done[k];
   save.done[k] = true; save.amber += G.amber;
   save.best[k] = Math.max(save.best[k] || 0, G.amber);
+  const old = save.sparks[k] || []; G.newSparks = G.sparks.filter((s, i) => s && !old[i]).length;
+  save.sparks[k] = G.sparks.map((s, i) => !!(s || old[i]));
   writeSave();
 }
 

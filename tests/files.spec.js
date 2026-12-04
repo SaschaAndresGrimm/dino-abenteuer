@@ -49,11 +49,15 @@ test('top-level names do not collide with browser built-ins', async ({ page }) =
 test('the game starts and draws without errors, also with the touch controls', async ({ page }) => {
   const errors = await openGame(page);
   await page.evaluate(() => { __game.manual(false); });
-  await page.mouse.click(480, 330); // start card
+  const at = async (x, y) => page.evaluate(([x, y]) => [OX + x * SC, OY + y * SC], [x, y]);
+  await page.mouse.click(...await at(480, 294)); // start card: Los geht's -> the map
   await page.waitForTimeout(300);
+  expect(await page.evaluate(() => __game.map.title)).toBe(false);
+  await page.keyboard.press('Space'); // enter the plate Rex stands on (the Übungs-Pfad)
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => __game.scene)).toBe('play');
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(400); await page.keyboard.up('ArrowRight');
   await page.evaluate(() => { touchMode = true; });
   await page.waitForTimeout(200);
   expect(errors).toEqual([]);
-  expect(await page.evaluate(() => __game.G.intro)).toBe(false);
 });

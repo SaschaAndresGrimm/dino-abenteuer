@@ -10,7 +10,12 @@ const ENEMY = {
   weta: { w: 40, h: 30, grav: 2400, hopVx: 130, hopVy: 520, wait: 0.9 }, // hops in little arcs, never off a ledge
   raptor: { w: 50, h: 52, grav: 2400, speed: 80 },                          // patrols, turns at walls and edges
   ptero: { w: 56, h: 40, speed: 75, range: 150, bob: 18 },                  // flies back and forth around its home, bobbing
+  snowball: { w: 40, h: 40, grav: 2400, speed: 170 },                       // shot by the snow cannon: rolls, falls off ledges, bursts at walls
+  weka: { w: 38, h: 44, grav: 2400, speed: 60, flee: 300, steal: 3, far: 620, near: 330 }, // harmless thief: grabs amber and runs (a bit slower than Rex runs)
 };
+// The weka never hurts: a touch from the side steals up to `steal` amber (or just bumps Rex when he has none), then it flees.
+// It stops to taunt once it is `far` ahead and runs again when Rex comes within `near`. A stomp, fireball or roar-and-stomp
+// gives the amber back plus one.
 const WAKE_DIST = W * 0.75 + 120; // px from Rex at which an enemy starts moving
 const STOMP_BOUNCE = 430, STOMP_BOUNCE_HELD = 680; // Rex's bounce after a stomp (jump held = higher)
 
@@ -47,6 +52,7 @@ function updateEnemies(dt) {
       touchEnemy(e);
       continue;
     }
+    if (e.kind === 'snowball') { if (!e.stun && updateSnowball(e, L, dt)) continue; touchEnemy(e); continue; }
     if (e.stun) { e.vx = 0; }
     else if (e.kind === 'weta') {
       if (e.onGround) {
@@ -56,6 +62,15 @@ function updateEnemies(dt) {
           e.vx = e.dir * k.hopVx; e.vy = -k.hopVy; e.onGround = false; e.t = k.wait + hash(e.seed * 5.1 + G.t) * 0.5;
         }
       }
+    } else if (e.kind === 'weka') {
+      const away = Math.sign(e.x - p.x) || 1, dist = Math.abs(e.x - p.x);
+      if (e.loot && e.flee && dist > k.far) e.flee = false; // far enough: stop and taunt
+      else if (e.loot && !e.flee && dist < k.near) { e.flee = true; e.dir = away; }
+      e.stealCd = Math.max(0, (e.stealCd || 0) - dt);
+      if (e.onGround && (!groundAhead(L, e, e.dir) || wallAhead(L, e, e.dir))) e.dir = -e.dir; // cliff turn, also while fleeing
+      if (e.flee) { e.vx = e.dir * k.flee; if (e.onGround && hash(e.seed + Math.floor(G.t * 3)) < 0.02) e.vy = -380; }
+      else if (e.loot) { e.vx = 0; e.dir = -away; } // taunting: faces Rex
+      else { e.peck = (e.peck || 0) + dt; e.vx = e.peck % 3 < 2.2 ? e.dir * k.speed : 0; } // strolls and pecks
     } else if (e.kind === 'raptor') {
       if (e.onGround && (!groundAhead(L, e, e.dir) || wallAhead(L, e, e.dir))) e.dir = -e.dir; // cliff turn
       e.vx = e.dir * k.speed;
@@ -75,9 +90,10 @@ function touchEnemy(e) {
   if (G.fallT > 0 || G.done) return;
   const a = { x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h }, b = { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
   if (!overlap(a, b)) return;
+  if (e.kind === 'weka' && !(p.vy > 0 && p.py <= e.y - e.h + 16)) { wekaGrab(e); return; }
   if (p.vy > 0 && p.py <= e.y - e.h + 16) { // feet were above the enemy's head last step (stomping works on stunned enemies too)
     p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0;
-    knock(e, Math.sign(e.x - p.x) || 1, true);
+    if (e.kind === 'snowball') burstSnow(e); else knock(e, Math.sign(e.x - p.x) || 1, true);
     G.chain++; const bonus = G.chain >= 3;
     SFX.stomp(G.chain); if (bonus) { G.amber++; SFX.amber(G.amber); }
     burst(e.x, e.y - e.h, 8, ['#fff', '#e8f4ff', '#ffe08a'], 200, 400, 6, 0.4);
@@ -90,7 +106,20 @@ function touchEnemy(e) {
 function knock(e, dir, stomp) {
   e.knocked = true; e.stun = 0; e.vx = dir * 160; e.vy = stomp ? -260 : -520; e.spin = 0;
   if (!stomp) SFX.oof();
+  if (e.loot) { const n = e.loot + 1; e.loot = 0; G.amber += n; SFX.heart(); pop(e.x, e.y - e.h - 40, `Zurück! +${n}`); for (let i = 0; i < n; i++) G.pops.push({ kind: 'amber', x: e.x, y: e.y - e.h, vy: -480 - i * 60, t: 0.55 }); }
 }
+function wekaGrab(e) { // the weka touches Rex from the side: steal, or bump him off
+  const p = G.p;
+  if (e.stun > 0 || e.stealCd > 0) return;
+  e.stealCd = 1;
+  p.vx = (Math.sign(p.x - e.x) || -1) * 260; if (p.onGround) { p.vy = -220; p.onGround = false; }
+  if (!e.loot && G.amber > 0) {
+    const n = Math.min(ENEMY.weka.steal, G.amber); G.amber -= n; e.loot = n; e.flee = true; e.dir = Math.sign(e.x - p.x) || 1; e.stole = (e.stole || 0) + 1;
+    SFX.steal(); pop(e.x, e.y - e.h - 30, `Weka klaut ${n}!`);
+    if (!G.wekaTip) { G.wekaTip = true; toast('Hüpf der Weka auf den Kopf!', '#ffe08a'); }
+  } else SFX.bump();
+}
+function resetWeka(L) { for (const e of L.enemies) if (e.kind === 'weka' && e.flee) e.flee = false; } // after a respawn it waits again
 
 // =====================================================================
 // Items
@@ -123,6 +152,7 @@ function collect(it) {
   it.got = true;
   if (it.kind === 'egg') grow();
   else if (it.kind === 'chili') powerFire();
+  else if (it.kind === 'glut') { G.glut = true; SFX.glut(); pop(it.x, it.y - 60, 'Glutstein!'); burst(it.x, it.y - 20, 24, ['#ffb02e', '#ffe08a', '#ff5a2a', '#fff'], 300, 200, 7, 0.9); }
   else if (it.kind === 'feather') { G.p.feather = true; SFX.grow(); pop(G.p.x, G.p.y - G.p.h - 30, 'Feder!'); }
   else if (it.kind === 'amber') { G.amber++; SFX.amber(G.amber); burst(it.x, it.y - 12, 5, ['#ffe08a', '#ffa520', '#fff'], 140, 200, 5, 0.4); }
   else if (it.kind === 'heart') {
@@ -144,6 +174,8 @@ function hitBlock(tx, ty, fromAbove = false) {
   // enemies standing on the block get knocked off
   if (!fromAbove) for (const e of L.enemies) if (!e.knocked && !e.gone && e.onGround && Math.abs(e.y - top) < 2 && Math.abs(e.x - cx) < TILE / 2 + e.w / 2) knock(e, Math.sign(e.x - cx) || 1, false);
   if (c === 'B' && G.p.big) { breakBlock(tx, ty); return; } // big Rex breaks brittle blocks
+  if (c === 'X') { L.bumps.push({ tx, ty, t: BUMP_TIME }); flipSwitch(L); return; }
+  if (c === 'Y') { L.grid[ty][tx] = 'U'; L.bumps.push({ tx, ty, t: BUMP_TIME }); G.amber++; SFX.amber(G.amber); popAmber(cx, top); burst(cx, top + 24, 10, ['#fff', '#ffe08a'], 200, 300, 5, 0.5); return; }
   L.bumps.push({ tx, ty, t: BUMP_TIME });
   if (c === 'A') { L.grid[ty][tx] = 'U'; G.amber++; SFX.amber(G.amber); popAmber(cx, top); }
   else if (c === 'E' || c === 'F') {
@@ -188,7 +220,7 @@ function updateShots(dt) {
     if (h.wall) { const tx = Math.floor((s.x + h.wall * (s.w / 2 + 2)) / TILE); meltAt(tx, Math.floor((s.y - 2) / TILE)) || meltAt(tx, Math.floor((s.y - s.h + 2) / TILE)); s.t = 0; }
     for (const e of L.enemies) {
       if (e.knocked || e.gone || !e.awake) continue;
-      if (overlap({ x: s.x - s.w / 2, y: s.y - s.h, w: s.w, h: s.h }, { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h })) { knock(e, Math.sign(s.vx) || 1, false); s.t = 0; break; }
+      if (overlap({ x: s.x - s.w / 2, y: s.y - s.h, w: s.w, h: s.h }, { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h })) { if (e.kind === 'snowball') { burstSnow(e); SFX.melt(); } else knock(e, Math.sign(s.vx) || 1, false); s.t = 0; break; }
     }
     if (s.t <= 0) burst(s.x, s.y - s.h / 2, 6, ['#ffd34d', '#ff8a20', '#fff3b0'], 120, -100, 6, 0.35);
     if (s.y > L.ph + 60) s.t = 0;
@@ -220,6 +252,7 @@ function roar() {
     if (e.knocked || e.gone || Math.hypot(e.x - p.x, (e.y - e.h / 2) - cy) > ROAR.reach) continue;
     e.awake = true; e.stun = ROAR.stun; if (e.onGround && e.kind !== 'ptero') e.vy = -260;
   }
+  if (G.boss) bossRoared(cx, cy);
   for (const d of L.decor) {
     if (Math.abs(d.x - p.x) > ROAR.reach + 60) continue;
     d.shake = 1;

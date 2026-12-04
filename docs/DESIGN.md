@@ -1,0 +1,41 @@
+# Level design: what makes a platformer fun
+
+The checklist for every level and world. Written after the first pass of world 1 turned out "too easy, simplistic and boring": the main path only needed running and jumping, nothing moved, nothing was hidden. Read this before designing or reviewing a level.
+
+## 1. One idea per level, in four steps
+Every level is built around **one** idea (a mechanic, an enemy, a terrain feature) and plays it through:
+1. **Introduce:** the idea alone, where a mistake costs nothing (no pit, no enemy).
+2. **Develop:** the same idea a bit harder (wider, faster, higher, more of it).
+3. **Twist:** combine it with something else or turn it around (the spring under an enemy, the platform that falls instead of moving).
+4. **Test:** a final, harder stretch that asks for everything the level taught, just before the goal.
+
+When the idea is used up, the level ends. A level that is a mix of unrelated obstacles feels flat.
+
+## 2. The level moves
+Static terrain only asks "can you reach it?". Moving and reacting terrain asks "**when**?", and timing is where the fun is: moving and falling platforms, lifts, springs, switches that change the level, things that roll at you, water that rises, something big that chases you. Each world adds its own (geysers, tides, avalanches, slippery ice).
+
+## 3. Enemies make the space interesting
+- An enemy is interesting because of **where** it stands: on a moving platform, under a spring, guarding a landing.
+- Two simple enemies in the right spots beat one tough enemy on flat ground.
+- The best enemies become tools: a snowball that knocks out a raptor, a stomp that bounces you to a high ledge.
+
+## 4. An easy main path, hard and hidden extras
+- A child reaches the goal. The **extras** are for mastery and curiosity.
+- **3 Glutfunken per level:** one visible but tricky, one that needs skill, one hidden. Saved per level, shown on the map, so a level is worth playing again.
+- Secrets: hidden blocks, walls you can walk through, a stump to a side area, a route over the top. A secret should be hinted (a coin trail, a crack, a sound), never pure luck.
+
+## 5. Reward playing well
+Speed and skill pay: a running jump that reaches a shortcut, stomp chains that pay amber, a Glutfunke at the end of a risky route. A good player moves faster and with more style than a beginner on the same level.
+
+## 6. Rhythm and set pieces
+- Tension, then rest: a hard stretch is followed by a calm one, often with a checkpoint.
+- Every world has "wow" moments: a chase, a collapse, a climb while water rises.
+- Every level should look and sound a bit different from its neighbours.
+
+## 7. Feel
+Sound for every action, music per world, small reactions everywhere, a camera that shows what is coming. Never a blind jump.
+
+## Rules that stay
+- The main path never needs a move the player has not been taught, and every new thing is introduced safely (step 1 above).
+- No game over: hearts refill at the checkpoint; falling costs no heart.
+- The level bot in `tests/levels.spec.js` must still finish every level. Teach it the new mechanic rather than designing the mechanic away.
