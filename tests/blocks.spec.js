@@ -32,12 +32,12 @@ test('the egg block releases a Glut-Ei; taking it makes Rex big', async ({ page 
     const egg = g.L.items.find(i => i.kind === 'egg');
     const before = { big: g.p.big, h: g.p.h };
     __game.input({ x: 1 }); __game.steps(30); __game.input({ x: -1 }); __game.steps(60); // walk off and back over the egg
-    return { egg: !!egg, before, big: g.p.big, h: g.p.h, tile: __game.tile(2, 3) };
+    return { egg: !!egg, before, big: g.p.big, h: g.p.h, tile: __game.tile(2, 3), small: __game.REX.h, bigH: __game.REX_BIG.h };
   });
   expect(r.egg).toBe(true);
-  expect(r.before).toEqual({ big: false, h: 76 });
+  expect(r.before).toEqual({ big: false, h: r.small });
   expect(r.big).toBe(true);
-  expect(r.h).toBe(92);
+  expect(r.h).toBe(r.bigH);
   expect(r.tile).toBe('U');
 });
 
@@ -45,7 +45,7 @@ test('brittle blocks only break for big Rex', async ({ page }) => {
   await customMap(page, under('B'));
   const small = await page.evaluate(() => { __game.input({ jump: true, jumpEdge: true }); __game.steps(40); __game.input({}); __game.steps(40); return __game.tile(2, 3); });
   expect(small).toBe('B');
-  const big = await page.evaluate(() => { const g = __game.G; g.p.big = true; g.p.h = 92; g.p.w = 66; __game.input({ jump: true, jumpEdge: true }); __game.steps(40); __game.input({}); __game.steps(40); return __game.tile(2, 3); });
+  const big = await page.evaluate(() => { const g = __game.G; g.p.big = true; g.p.h = __game.REX_BIG.h; g.p.w = __game.REX_BIG.w; __game.input({ jump: true, jumpEdge: true }); __game.steps(40); __game.input({}); __game.steps(40); return __game.tile(2, 3); });
   expect(big).toBe(' ');
 });
 
@@ -88,11 +88,11 @@ test('touching a raptor from the side costs one heart, then Rex blinks and is sa
 test('big Rex shrinks instead of losing a heart', async ({ page }) => {
   await customMap(page, ARENA('r'));
   const r = await page.evaluate(() => {
-    const g = __game.G; g.p.big = true; g.p.h = 92; g.p.w = 66; __game.input({ x: 1 }); let n = 0;
+    const g = __game.G; g.p.big = true; g.p.h = __game.REX_BIG.h; g.p.w = __game.REX_BIG.w; __game.input({ x: 1 }); let n = 0;
     while (g.hits === 0 && n++ < 400) __game.steps(1);
-    return { big: g.p.big, h: g.p.h, hearts: g.hearts, max: g.maxH };
+    return { big: g.p.big, h: g.p.h, hearts: g.hearts, max: g.maxH, small: __game.REX.h };
   });
-  expect(r).toEqual({ big: false, h: 76, hearts: r.max, max: r.max });
+  expect(r).toEqual({ big: false, h: r.small, hearts: r.max, max: r.max, small: r.small });
 });
 
 test('out of hearts: back to the checkpoint with full hearts', async ({ page }) => {

@@ -135,7 +135,7 @@ test('walls stop Rex; a head bump on a ceiling ends the jump', async ({ page }) 
     __game.input({ x: 1 }); __game.steps(120);
     return { peak: y0 - minY, x: g.p.x, wallX: 8 * 48 - g.p.w / 2 };
   });
-  expect(r.peak).toBeLessThan(2 * 48); // the ceiling is 3 tiles above the feet and Rex is 76 px tall
+  expect(r.peak).toBeLessThan(2 * 48); // the ceiling is 3 tiles above the feet and Rex is REX.h px tall
   expect(r.x).toBeCloseTo(r.wallX, 3);
 });
 

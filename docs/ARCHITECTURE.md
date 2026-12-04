@@ -10,16 +10,21 @@ Plain JavaScript in `js/*.js`, loaded by `index.html` in this order (one shared 
 | `characters.js` | Copied from Dino-Advent: `drawRex` (with Oli and Fabio riding), `drawOli`, `drawChili`, raptors, compys, `drawAmber` … |
 | `audio.js` | Small Web Audio synth: `tone`, `noise`, `SFX` |
 | `levels.js` | `LEVELS`: hand-made tile maps (legend in the file) |
-| `world.js` | `parseLevel` (map → grid + amber, enemies, items, decoration, checkpoints, start, goal), `tileAt`, `moveBody` (tile collision) |
+| `world.js` | `parseLevel` (level → areas + total amber), `parseArea` (map → grid + amber, enemies, items, decoration, signs, stumps, checkpoints, start, goal), `tileAt`, `moveBody` (tile collision) |
 | `enemies.js` | `ENEMY` table, `updateEnemies` (wake-up, hop/patrol/fly, cliff turn, stun), `touchEnemy` (stomp or hurt), `knock`; items (`newItem`, `updateItems`, `collect`); blocks (`hitBlock`, bump animation); fire breath (`FIRE`, `breathFire`, `updateShots`, `meltAt`); Fabio's roar (`ROAR`, `roar`, `updateRoar`, `TREE_AMBER`); pop-ups |
-| `input.js` | `pollInput()`: keyboard, gamepad and touch merged into `{ x, run, jump, jumpEdge, fireEdge, roarEdge, pause, restart }`; gamepad-style touch layout (`DPAD`, `FACE`, `facePos`, `facesUnder`, `dpadDir`) |
-| `play.js` | `PHYS`/`REX`/`REX_BIG` tuning, `updatePlayer`, level flow (`startLevel`, `stepPlay`, pickups, checkpoints, falling out, `finishLevel`), health (`hurt`, `grow`, `respawn`), camera (`CAM`) |
-| `draw.js` | Parallax backdrop, cached tile sprites, decoration, checkpoints, goal gate, amber, Rex, HUD, touch controls, overlays |
+| `input.js` | `pollInput()`: keyboard, gamepad and touch merged into `{ x, down, run, jump, jumpEdge, fireEdge, roarEdge, pause, restart }`; gamepad-style touch layout (`DPAD`, `FACE`, `facePos`, `facesUnder`, `dpadDir`, `dpadDown`); `lastKind` and the per-device button names for hints (`BTN_NAMES`, `BTN_SHORT`, `btnText`) |
+| `play.js` | `PHYS`/`REX`/`REX_BIG`/`MOVES` tuning, `updatePlayer` (double jump, duck, drop-through, Stampfer, glide), `poundLand`, level flow (`startLevel`, `setArea`, `stepPlay`, pickups, checkpoints, falling out, `finishLevel`), tree-stump warps (`WARP`, `stumpUnder`, `startWarp`, `updateWarp`), signposts (`nearSign`), health (`hurt`, `grow`, `respawn`), camera (`CAM`) |
+| `draw.js` | Parallax backdrop (jungle, glow-worm cave), cached tile sprites, decoration, stumps, signposts and the sign hint, feather, checkpoints, goal gate, amber, Rex (duck, Stampfer flip, glide feathers), HUD, touch controls, start card, menu with the controls page, results |
 | `main.js` | Fixed-step loop (`step` at 1/60 s, `draw`), UI taps, test hook `window.__game` |
 
 ## Movement
 - `updatePlayer` integrates speed (ground acceleration, friction, skid when reversing, air steering that keeps running momentum), then gravity and `moveBody`.
 - Jump: `PHYS.buffer` remembers a press before landing, `PHYS.coyote` allows a jump just after leaving a ledge. Take-off speed grows with horizontal speed (`runBonus`). Gravity is soft while the button is held on the way up (`gUp`), hard after release (`gCut`) and when falling (`gDown`); near the apex it softens a bit more (`hangG`).
+
+- Moves on top (`MOVES`, enabled by `G.skills`): one double jump per airtime (reset on landing and by a stomp), duck/crawl at `MOVES.crawl` with the hitbox at `duckH`, down + jump on a bridge (`onBridge`) sets `p.dropT` so `moveBody` ignores bridges for a moment, the Stampfer (down in the air: hover `poundHover`, then fall at `poundV`), gliding with the Feder (fall speed capped at `glideMax` while jump is held).
+
+## Areas and tree stumps
+A level definition has `map` (area 0) and optional `areas` (e.g. a cave). Each area is parsed on its own (`parseArea`) and keeps its enemy and item state when Rex leaves it. Digits are stump tops: down on a stump starts `G.warp` (Rex sinks into the trunk, `setArea` switches, he rises out of the stump with the same digit in the other area; the world waits meanwhile). Checkpoints remember their area.
 
 ## Collision (`moveBody`)
 - Axis by axis: move x and stop at solid tiles (`#`, `S`), then move y. Falling lands on solid tiles and on one-way bridges (`=`) when the feet were above the bridge top in the previous step.
@@ -41,7 +46,7 @@ Horizontal: Rex sits behind the centre with `CAM.look` px of view ahead, swingin
 Tiles are painted once per look (open sides, depth, variant) into small canvases at the current device scale (`tileSprite`) and stamped each frame; ground gets grass and outlines only on open sides, so neighbours join seamlessly. Parallax layers are LP-wide (1920 px) cached canvases built with `ridge()` so they tile.
 
 ## Roadmap
-1. **Prototype** (done): tile engine, movement feel, camera, keyboard/gamepad/touch, one level, tests.
+1. **Prototype** (done): tile engine, movement feel, camera, keyboard/gamepad/touch, one level, tests. The level became the Übungs-Pfad: every move with a signpost, plus a cave through tree stumps; menu with a controls page.
 2. **Core** (done): blocks (amber, egg, brittle), wētā and snow raptor, Glut-Ei (big Rex, one extra hit), hearts and hurt.
 2b. **Core, part 2** (done): Chili-Schote with fire breath, ice blocks, Fabio's roar, frost ptero. The Krallenkönig helper spots follow with world 4.
 3. **World 1 (Farn-Dschungel, see STORY.md):** 4 levels + boss fortress (Frost-Raptor Zack), overworld map with paths, save progress.

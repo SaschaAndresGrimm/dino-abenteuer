@@ -18,8 +18,19 @@ const PHYS = {
   coyote: 0.09,              // s after walking off a ledge that a jump still counts
   buffer: 0.12,              // s a jump pressed before landing is remembered
 };
-const REX = { w: 60, h: 76, scale: 0.46, back: 10 }; // hitbox (feet at y), sprite scale, sprite shift back from the hitbox centre
-const REX_BIG = { w: 66, h: 92, scale: 0.56, back: 12 }; // with the Glut-Ei: bigger, warm, one extra hit
+// Rex's hitbox is narrower than a tile so he fits 1-tile gaps; the sprite is shifted back (back) so the snout ends near the
+// front of the box and the tail hangs out behind (a tail poking into a wall reads fine, a snout in it does not).
+const REX = { w: 40, h: 72, duckH: 40, scale: 0.42, back: 16 };
+const REX_BIG = { w: 44, h: 88, duckH: 44, scale: 0.52, back: 20 }; // with the Glut-Ei: bigger, warm, one extra hit
+const MOVES = {
+  doubleV: 640,     // take-off speed of the double jump (one extra jump in the air)
+  crawl: 95,        // top speed while ducking
+  poundHover: 0.14, // s Rex hangs in the air before the Stampfer drops
+  poundV: 1250,     // falling speed of the Stampfer (ignores fallMax)
+  poundStun: 130,   // px: ground enemies this close to the landing get dizzy
+  glideMax: 120,    // fall speed while gliding with the Feder
+  dropT: 0.2,       // s a bridge lets Rex fall through after down + jump
+};
 const FALL_RESPAWN = 0.9; // s between falling out (or running out of hearts) and respawning
 const MAX_HEARTS = 3, INV_TIME = 1.6, GROW_FREEZE = 0.5; // never hard-code a heart count: use G.maxH
 
@@ -27,14 +38,36 @@ const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 
 function newPlayer(x, y, big = false, fire = false) {
   const S = big ? REX_BIG : REX;
-  return { x, y, py: y, w: S.w, h: S.h, big, fire, fireT: 0, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, buf: 0, jumping: false, ph: 0, sq: 0, skid: false, air: 0, inv: 0, growT: 0 };
+  return { x, y, py: y, w: S.w, h: S.h, big, fire, fireT: 0, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, buf: 0, jumping: false, ph: 0, sq: 0, skid: false, air: 0, inv: 0, growT: 0,
+    airJumps: 0, duck: false, pound: null, poundT: 0, glide: false, dropT: 0, prevDown: false };
 }
 const power = p => p.fire ? 2 : p.big ? 1 : 0; // 0 small, 1 Glut-Rex, 2 Feuer-Rex
-function setSize(p, big) { const S = big ? REX_BIG : REX; p.big = big; p.w = S.w; p.h = S.h; }
+const sizeOf = p => p.big ? REX_BIG : REX;
+function setSize(p, big) { p.big = big; const S = sizeOf(p); p.w = S.w; p.h = p.duck ? S.duckH : S.h; }
+// Can Rex stand up (full height) where he is? (a low ceiling keeps him ducked)
+function roomToStand(L, p) {
+  const S = sizeOf(p), top = p.y - S.h + 1, c0 = Math.floor((p.x - p.w / 2) / TILE), c1 = Math.floor((p.x + p.w / 2 - 0.01) / TILE);
+  for (let ty = Math.floor(top / TILE); ty <= Math.floor((p.y - 1) / TILE); ty++) for (let tx = c0; tx <= c1; tx++) if (isSolid(L, tx, ty)) return false;
+  return true;
+}
+function setDuck(L, p, on) {
+  if (on === p.duck) return true;
+  if (!on && !roomToStand(L, p)) return false;
+  p.duck = on; p.h = on ? sizeOf(p).duckH : sizeOf(p).h; return true;
+}
+function onBridge(L, p) { // standing on a one-way bridge (and nothing solid)?
+  const ty = Math.floor((p.y + 1) / TILE), c0 = Math.floor((p.x - p.w / 2) / TILE), c1 = Math.floor((p.x + p.w / 2 - 0.01) / TILE);
+  let bridge = false; for (let tx = c0; tx <= c1; tx++) { if (isSolid(L, tx, ty)) return false; if (isOneWay(L, tx, ty)) bridge = true; }
+  return bridge;
+}
 
 function updatePlayer(p, dt, inp, L) {
-  const dir = inp.x, top = inp.run ? PHYS.run : PHYS.walk;
-  if (p.onGround) {
+  const sk = G.skills, downEdge = inp.down && !p.prevDown; p.prevDown = inp.down;
+  // duck on the ground; stand up again only where there is room
+  if (p.onGround && !p.pound) setDuck(L, p, !!(inp.down && sk.duck)); else if (!p.onGround && p.duck && !p.pound) setDuck(L, p, false);
+  const dir = inp.x, top = p.duck ? MOVES.crawl : inp.run ? PHYS.run : PHYS.walk;
+  if (p.pound) { p.vx = 0; }
+  else if (p.onGround) {
     if (dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 30) { // skid to turn around
       p.vx += dir * PHYS.skid * dt;
       if (!p.skid && Math.abs(p.vx) > 160) { SFX.skid(); dust(p.x + p.face * 20, p.y, 4); }
@@ -42,42 +75,82 @@ function updatePlayer(p, dt, inp, L) {
     } else if (dir) {
       p.skid = false;
       if (Math.abs(p.vx) <= top) p.vx = clamp(p.vx + dir * (inp.run ? PHYS.runAcc : PHYS.acc) * dt, -top, top);
-      else p.vx = approach(p.vx, dir * top, PHYS.dec * dt); // let go of run: ease down to walking speed
+      else p.vx = approach(p.vx, dir * top, PHYS.dec * dt); // let go of run (or duck): ease down
     } else { p.skid = false; p.vx = approach(p.vx, 0, PHYS.dec * dt); }
   } else {
     p.skid = false;
     if (dir) { const lim = Math.max(top, Math.abs(p.vx)); p.vx = clamp(p.vx + dir * PHYS.airAcc * dt, -lim, lim); } // keep running momentum in the air
     else p.vx = approach(p.vx, 0, PHYS.airDec * dt);
   }
-  if (dir) p.face = dir;
+  if (dir && !p.pound) p.face = dir;
 
-  // jump: buffered press + coyote time
+  // jump: buffered press + coyote time; down + jump on a bridge drops through; in the air a second press is the double jump
   p.buf = inp.jumpPressed ? PHYS.buffer : Math.max(0, p.buf - dt);
-  if (p.buf > 0 && (p.onGround || p.coyote > 0)) {
+  if (p.buf > 0 && p.onGround && p.duck && onBridge(L, p)) { p.dropT = MOVES.dropT; p.buf = 0; p.onGround = false; setDuck(L, p, false); p.y += 2; SFX.drop(); }
+  else if (p.buf > 0 && (p.onGround || p.coyote > 0) && !p.pound) {
+    if (p.duck && roomToStand(L, p)) setDuck(L, p, false); // a ducked jump stands up when it can
     const big = Math.abs(p.vx) > PHYS.walk + 40;
     p.vy = -(PHYS.jumpV + Math.abs(p.vx) * PHYS.runBonus); p.jumping = true; p.onGround = false; p.coyote = 0; p.buf = 0;
     p.sq = -0.12; SFX.jump(big); dust(p.x, p.y, 5);
+  } else if (inp.jumpPressed && !p.onGround && p.coyote <= 0 && !p.pound && sk.double && p.airJumps < 1 && !landingSoon(L, p)) {
+    p.vy = -MOVES.doubleV; p.airJumps++; p.jumping = true; p.buf = 0; p.sq = -0.1; SFX.jump2();
+    burst(p.x, p.y, 8, ['#ffffff', '#e8f4ff', '#fff3c0'], 160, 100, 6, 0.35); // a puff under the feet
   }
+  // Stampfer: down in the air hangs a moment, then drops straight down
+  if (downEdge && !p.onGround && !p.pound && sk.pound) { p.pound = 'hover'; p.poundT = MOVES.poundHover; p.vy = 0; p.vx = 0; p.jumping = false; SFX.poundStart(); }
+  if (p.pound === 'hover') { p.poundT -= dt; p.vy = 0; if (p.poundT <= 0) { p.pound = 'fall'; p.vy = MOVES.poundV; } }
+
   // gravity: soft while the button is held on the way up, hard after letting go or when falling
-  let g = p.vy < 0 ? (inp.jump && p.jumping ? PHYS.gUp : PHYS.gCut) : PHYS.gDown;
-  if (inp.jump && p.jumping && Math.abs(p.vy) < PHYS.hangV) g *= PHYS.hangG;
-  p.vy = Math.min(p.vy + g * dt, PHYS.fallMax);
+  if (!p.pound) {
+    let g = p.vy < 0 ? (inp.jump && p.jumping ? PHYS.gUp : PHYS.gCut) : PHYS.gDown;
+    if (inp.jump && p.jumping && Math.abs(p.vy) < PHYS.hangV) g *= PHYS.hangG;
+    p.vy = Math.min(p.vy + g * dt, PHYS.fallMax);
+    p.glide = !!(p.feather && sk.glide && inp.jump && p.vy > 0 && !p.onGround); // Feder: hold jump while falling
+    if (p.glide) p.vy = Math.min(p.vy, MOVES.glideMax);
+  } else p.glide = false;
 
   const vyBefore = p.vy, wasGround = p.onGround;
   p.py = p.y;
-  const hit = moveBody(L, p, dt);
+  p.dropT = Math.max(0, p.dropT - dt);
+  const hit = moveBody(L, p, dt, p.dropT > 0);
   p.onGround = hit.ground;
   if (hit.ground) {
-    if (!wasGround) { // landing
+    if (p.pound === 'fall') { if (poundLand(L, p)) { p.onGround = false; p.vy = MOVES.poundV; } } // smashed through a block: keep falling
+    else if (!wasGround) { // landing
       p.jumping = false; p.sq = clamp(vyBefore / 900, 0, 1) * 0.22;
       if (vyBefore > 420) { SFX.land(vyBefore > 800); dust(p.x, p.y, vyBefore > 800 ? 8 : 4); }
     }
-    p.coyote = PHYS.coyote; p.air = 0; G.chain = 0;
+    if (p.onGround) { p.coyote = PHYS.coyote; p.air = 0; p.airJumps = 0; G.chain = 0; }
   } else { p.coyote = Math.max(0, p.coyote - dt); p.air += dt; }
   if (hit.head) { p.jumping = false; if (BLOCKS[tileAt(L, hit.headTx, hit.headTy)]) hitBlock(hit.headTx, hit.headTy); else SFX.bump(); }
   p.inv = Math.max(0, p.inv - dt); p.growT = Math.max(0, p.growT - dt); p.fireT = Math.max(0, p.fireT - dt);
   p.sq = approach(p.sq, 0, dt * 1.6);
   p.ph += p.onGround ? Math.abs(p.vx) * dt * 0.05 : dt * 2;
+}
+// Falling and about to land: a jump pressed now waits for the ground (full jump) instead of spending the double jump
+function landingSoon(L, p) {
+  if (p.vy <= 0) return false;
+  const reach = p.y + p.vy * PHYS.buffer, c0 = Math.floor((p.x - p.w / 2) / TILE), c1 = Math.floor((p.x + p.w / 2 - 0.01) / TILE);
+  for (let ty = Math.floor(p.y / TILE); ty <= Math.floor(reach / TILE); ty++) for (let tx = c0; tx <= c1; tx++) {
+    if (ty * TILE < p.y - 0.5) continue;
+    if (isSolid(L, tx, ty) || isOneWay(L, tx, ty)) return ty * TILE <= reach;
+  }
+  return false;
+}
+// The Stampfer lands: brittle blocks under the feet break (Rex keeps falling through them), amber/egg/chili blocks pay out
+// from above, ground enemies close by get dizzy. Returns true when it smashed through something.
+function poundLand(L, p) {
+  const ty = Math.floor((p.y + 1) / TILE), c0 = Math.floor((p.x - p.w / 2) / TILE), c1 = Math.floor((p.x + p.w / 2 - 0.01) / TILE);
+  let broke = false;
+  for (let tx = c0; tx <= c1; tx++) {
+    const c = tileAt(L, tx, ty);
+    if (c === 'B') { breakBlock(tx, ty); broke = true; }
+    else if (c === 'A' || c === 'E' || c === 'F') hitBlock(tx, ty, true);
+  }
+  if (broke) return true;
+  p.pound = null; p.sq = 0.3; G.shake = Math.max(G.shake, 0.25); SFX.pound(); dust(p.x, p.y, 12);
+  for (const e of L.enemies) if (!e.knocked && !e.gone && e.onGround && e.kind !== 'ptero' && Math.abs(e.x - p.x) < MOVES.poundStun + e.w / 2 && Math.abs(e.y - p.y) < 30) { e.awake = true; e.stun = ROAR.stun; e.vy = -300; }
+  return false;
 }
 
 function dust(x, y, n) { burst(x, y - 4, n, ['#e8d6b0', '#cdb68c', '#fff2d6'], 120, 300, 7, 0.45); }
@@ -85,29 +158,82 @@ function dust(x, y, n) { burst(x, y - 4, n, ['#e8d6b0', '#cdb68c', '#fff2d6'], 1
 // =====================================================================
 // Level flow
 // =====================================================================
+const ALL_SKILLS = { double: true, duck: true, pound: true, glide: true };
 function startLevel(li) { // li: index into LEVELS, or a level definition (tests use small custom maps)
   const def = typeof li === 'number' ? LEVELS[li] : li;
-  const L = parseLevel(def);
+  const level = parseLevel(def), L = level.areas[0];
   const p = newPlayer(L.start.x, L.start.y);
-  G = { li, def, L, p, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
-    cp: { x: L.start.x, y: L.start.y }, fallT: 0, done: 0, paused: false, intro: true, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
+  G = { li, def, level, area: 0, L, p, skills: def.skills || ALL_SKILLS, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
+    cp: { x: L.start.x, y: L.start.y, area: 0 }, fallT: 0, done: 0, paused: false, menu: null, intro: true, warp: null, sign: null, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
     cam: { x: 0, y: 0, look: 110 } };
   snapCamera();
   parts = []; toasts = [];
 }
+// Switch to another area of the level (main map, cave). Enemies and items keep their state; shots and rings stay behind.
+function setArea(i) {
+  G.area = i; G.L = G.level.areas[i]; G.shots = []; G.rings = []; parts = [];
+}
+
+// =====================================================================
+// Tree stumps (warps between areas)
+// =====================================================================
+const WARP = { sink: 0.6, rise: 0.6 };
+function stumpUnder(L, p) { // the stump Rex stands on, centred enough to fit through the hole
+  if (!p.onGround) return null;
+  return L.warps.find(wp => Math.abs(p.y - wp.top) < 2 && p.x > wp.x0 + 6 && p.x < wp.x1 - 6) || null;
+}
+function warpTarget(n) { // the other end: the stump with the same number in another area
+  for (let i = 0; i < G.level.areas.length; i++) {
+    if (i === G.area) continue;
+    const wp = G.level.areas[i].warps.find(w => w.n === n);
+    if (wp) return { area: i, wp };
+  }
+  return null;
+}
+function startWarp(wp) {
+  const to = warpTarget(wp.n); if (!to) return false;
+  const p = G.p;
+  G.warp = { phase: 'in', t: 0, from: wp, to };
+  p.x = wp.cx; p.vx = 0; p.vy = 0; p.pound = null; p.glide = false; setDuck(G.L, p, false);
+  SFX.warpIn();
+  return true;
+}
+function updateWarp(dt) {
+  const w = G.warp, p = G.p;
+  w.t += dt;
+  if (w.phase === 'in') {
+    p.y = w.from.top + Math.min(1, w.t / WARP.sink) * (p.h + 6);
+    if (w.t >= WARP.sink) {
+      setArea(w.to.area);
+      w.phase = 'out'; w.t = 0; p.x = w.to.wp.cx; p.y = w.to.wp.top; p.face = 1;
+      snapCamera(); p.y = w.to.wp.top + p.h + 6; SFX.warpOut();
+    }
+  } else {
+    p.y = w.to.wp.top + (1 - Math.min(1, w.t / WARP.rise)) * (p.h + 6);
+    if (w.t >= WARP.rise) { p.y = w.to.wp.top; p.py = p.y; p.onGround = true; p.coyote = 0; p.inv = Math.max(p.inv, 0.5); G.warp = null; }
+  }
+}
+
+// =====================================================================
+// Signposts
+// =====================================================================
+const SIGN_NEAR = 70; // px: the hint shows while Rex stands this close to a sign
+function nearSign(L, p) { return L.signs.find(sg => sg.text && Math.abs(p.x - sg.x) < SIGN_NEAR && Math.abs(p.y - sg.y) < 60) || null; }
 
 function restartLevel() { startLevel(typeof G.li === 'number' ? G.li : G.def); G.intro = false; }
 
 function stepPlay(dt, raw) {
   if (raw.restart) { restartLevel(); return; }
-  if (raw.pause && !G.done && !G.intro) G.paused = !G.paused;
+  if (raw.pause && !G.done) { if (G.menu) closeMenu(); else if (!G.intro) openMenu(); return; }
+  if (G.menu) { stepMenu(raw); return; }
   if (G.intro) { if (raw.jumpEdge || raw.x) { G.intro = false; toast(G.def.name, '#ffe08a'); } return; }
-  if (G.paused) return;
   const L = G.L, p = G.p;
   G.t += dt;
-  const inp = { x: raw.x, run: raw.run, jump: raw.jump, jumpPressed: raw.jumpEdge || (raw.jump && !G.prevJump), fire: !!raw.fireEdge, roar: !!raw.roarEdge };
+  const inp = { x: raw.x, down: !!raw.down, run: raw.run, jump: raw.jump, jumpPressed: raw.jumpEdge || (raw.jump && !G.prevJump), fire: !!raw.fireEdge, roar: !!raw.roarEdge };
   G.prevJump = raw.jump; G.inp = inp;
   if (G.freeze > 0) { G.freeze -= dt; G.p.growT = Math.max(0, G.p.growT - dt); updateParts(dt); updatePops(dt); return; } // the world holds still while Rex grows
+
+  if (G.warp) { updateWarp(dt); updateCamera(dt); updateParts(dt); updatePops(dt); return; } // sliding through a stump: the world waits
 
   if (G.done) { // walk into the goal gate, then show the results
     G.done += dt;
@@ -116,7 +242,11 @@ function stepPlay(dt, raw) {
     G.fallT -= dt;
     if (G.fallT <= 0) respawn();
   } else {
+    const downEdge = inp.down && !p.prevDown; // read before updatePlayer stores it
     updatePlayer(p, dt, inp, L);
+    const st = downEdge && !p.pound ? stumpUnder(L, p) : null;
+    if (st && startWarp(st)) return;
+    G.sign = nearSign(L, p);
     if (inp.fire) breathFire();
     if (inp.roar) roar();
     if (p.y - p.h > L.ph + 60) fellOut();
@@ -142,7 +272,7 @@ function pickups() {
   }
   for (const c of L.cps) {
     if (!c.on && Math.abs(p.x - c.x) < 40 && p.y > c.y - 140 && p.y <= c.y + 4) {
-      c.on = true; G.cp = { x: c.x, y: c.y }; SFX.checkpoint(); toast('Zwischenstopp!', '#9fe3a0');
+      c.on = true; G.cp = { x: c.x, y: c.y, area: G.area }; SFX.checkpoint(); toast('Zwischenstopp!', '#9fe3a0');
       burst(c.x, c.y - 90, 14, ['#7fd67a', '#ffe08a', '#fff'], 220, 400, 6, 0.7);
     }
   }
@@ -151,11 +281,12 @@ function pickups() {
 
 // Falling into a pit costs no heart (and keeps the Glut-Ei): Rex just comes back at the last checkpoint.
 function fellOut() {
-  G.fallT = FALL_RESPAWN; G.falls++; G.chain = 0; SFX.fall();
+  G.sign = null; G.fallT = FALL_RESPAWN; G.falls++; G.chain = 0; SFX.fall();
 }
 function respawn() {
-  const p = G.p, big = p.big && !G.ko, fire = p.fire && !G.ko;
-  Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.inv = 1;
+  const p = G.p, big = p.big && !G.ko, fire = p.fire && !G.ko, feather = p.feather && !G.ko;
+  if (G.cp.area !== G.area) setArea(G.cp.area);
+  Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.feather = feather; p.inv = 1;
   if (G.ko) { G.hearts = G.maxH; G.ko = false; }
   snapCamera();
 }
@@ -164,7 +295,7 @@ function respawn() {
 function hurt(fromX) {
   const p = G.p;
   if (p.inv > 0 || G.fallT > 0 || G.done) return;
-  G.hits++; p.inv = INV_TIME; p.vx = (Math.sign(p.x - fromX) || -p.face) * 240; p.vy = -340; p.jumping = false; p.onGround = false;
+  G.hits++; p.inv = INV_TIME; p.pound = null; p.vx = (Math.sign(p.x - fromX) || -p.face) * 240; p.vy = -340; p.jumping = false; p.onGround = false;
   p.fromPow = power(p); // the flicker shows the old and the new look in turn
   if (p.fire) { p.fire = false; p.growT = 0.6; SFX.shrink(); return; }
   if (p.big) { setSize(p, false); p.growT = 0.6; SFX.shrink(); return; }
@@ -189,7 +320,7 @@ function powerFire() { // the Chili-Schote: big and fire in one go
 function finishLevel() {
   G.done = 0.0001; SFX.goal();
   burst(G.L.goal.x, G.L.goal.y - 120, 40, ['#ff5a4a', '#ffd34d', '#5ad1ff', '#7fd67a', '#fff'], 420, 500, 7, 1.4);
-  const k = String(G.li), total = G.L.amberTotal;
+  const k = String(G.li), total = G.level.amberTotal;
   G.total = total;
   if (typeof G.li !== 'number') return; // custom test maps are not saved
   save.done[k] = true; save.amber += G.amber;

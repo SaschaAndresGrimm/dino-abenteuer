@@ -63,5 +63,11 @@ const SFX = {
   fire() { noise(0.18, 0.25, 1800); tone(220, 90, 0.18, 'sawtooth', 0.07); },
   melt() { noise(0.45, 0.2, 3000); tone(1200, 400, 0.3, 'sine', 0.06); },
   roar() { roarSound(); },
+  jump2() { tone(520, 980, 0.14, 'square', 0.07); tone(780, 1400, 0.1, 'triangle', 0.06, 0.03); },
+  poundStart() { tone(600, 900, 0.1, 'triangle', 0.08); },
+  pound() { noise(0.2, 0.35, 600); tone(110, 45, 0.25, 'sine', 0.3); },
+  drop() { tone(500, 250, 0.12, 'triangle', 0.08); },
+  warpIn() { [784, 659, 523, 392, 262].forEach((f, i) => tone(f, f * 0.98, 0.09, 'square', 0.06, i * 0.07)); },
+  warpOut() { [262, 392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.02, 0.09, 'square', 0.06, i * 0.07)); },
   goal() { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.6 : 0.14, 'square', 0.08, i * 0.12)); [262, 330, 392, 523].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.12, 0.36 + i * 0.12)); },
 };

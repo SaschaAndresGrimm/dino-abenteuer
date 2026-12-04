@@ -76,7 +76,7 @@ function touchEnemy(e) {
   const a = { x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h }, b = { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
   if (!overlap(a, b)) return;
   if (p.vy > 0 && p.py <= e.y - e.h + 16) { // feet were above the enemy's head last step (stomping works on stunned enemies too)
-    p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false;
+    p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0;
     knock(e, Math.sign(e.x - p.x) || 1, true);
     G.chain++; const bonus = G.chain >= 3;
     SFX.stomp(G.chain); if (bonus) { G.amber++; SFX.amber(G.amber); }
@@ -123,6 +123,7 @@ function collect(it) {
   it.got = true;
   if (it.kind === 'egg') grow();
   else if (it.kind === 'chili') powerFire();
+  else if (it.kind === 'feather') { G.p.feather = true; SFX.grow(); pop(G.p.x, G.p.y - G.p.h - 30, 'Feder!'); }
   else if (it.kind === 'amber') { G.amber++; SFX.amber(G.amber); burst(it.x, it.y - 12, 5, ['#ffe08a', '#ffa520', '#fff'], 140, 200, 5, 0.4); }
   else if (it.kind === 'heart') {
     if (G.hearts < G.maxH) G.hearts++; else { G.amber += 3; SFX.amber(G.amber); } // full: worth amber instead
@@ -135,21 +136,28 @@ function collect(it) {
 // =====================================================================
 // Called by updatePlayer when Rex's head hits a solid tile while rising.
 const BUMP_TIME = 0.16;
-function hitBlock(tx, ty) {
+// Also called by the Stampfer landing on a block (fromAbove): then items pop out upwards instead of rising from below.
+function hitBlock(tx, ty, fromAbove = false) {
   const L = G.L, c = tileAt(L, tx, ty);
   if (!BLOCKS[c]) return;
   const cx = tx * TILE + TILE / 2, top = ty * TILE;
   // enemies standing on the block get knocked off
-  for (const e of L.enemies) if (!e.knocked && !e.gone && e.onGround && Math.abs(e.y - top) < 2 && Math.abs(e.x - cx) < TILE / 2 + e.w / 2) knock(e, Math.sign(e.x - cx) || 1, false);
-  if (c === 'B' && G.p.big) { // big Rex breaks brittle blocks
-    L.grid[ty][tx] = ' '; SFX.crumble();
-    for (let i = 0; i < 4; i++) parts.push({ x: cx + (i % 2 ? 10 : -10), y: top + (i < 2 ? 12 : 34), vx: (i % 2 ? 1 : -1) * (120 + i * 30), vy: -520 + i * 60, g: 1800, s: 14, life: 1, max: 1, c: i % 2 ? '#d9b98a' : '#b8946a' });
-    return;
-  }
+  if (!fromAbove) for (const e of L.enemies) if (!e.knocked && !e.gone && e.onGround && Math.abs(e.y - top) < 2 && Math.abs(e.x - cx) < TILE / 2 + e.w / 2) knock(e, Math.sign(e.x - cx) || 1, false);
+  if (c === 'B' && G.p.big) { breakBlock(tx, ty); return; } // big Rex breaks brittle blocks
   L.bumps.push({ tx, ty, t: BUMP_TIME });
   if (c === 'A') { L.grid[ty][tx] = 'U'; G.amber++; SFX.amber(G.amber); popAmber(cx, top); }
-  else if (c === 'E' || c === 'F') { L.grid[ty][tx] = 'U'; SFX.sprout(); L.items.push(newItem(c === 'E' ? 'egg' : 'chili', cx, top + TILE, { rise: TILE, slide: G.p.face, blockTop: top })); }
+  else if (c === 'E' || c === 'F') {
+    L.grid[ty][tx] = 'U'; SFX.sprout();
+    const kind = c === 'E' ? 'egg' : 'chili';
+    if (fromAbove) L.items.push(newItem(kind, cx, top, { vy: -420, slide: G.p.face, blockTop: top }));
+    else L.items.push(newItem(kind, cx, top + TILE, { rise: TILE, slide: G.p.face, blockTop: top }));
+  }
   else SFX.bump();
+}
+function breakBlock(tx, ty) {
+  const L = G.L, cx = tx * TILE + TILE / 2, top = ty * TILE;
+  L.grid[ty][tx] = ' '; SFX.crumble();
+  for (let i = 0; i < 4; i++) parts.push({ x: cx + (i % 2 ? 10 : -10), y: top + (i < 2 ? 12 : 34), vx: (i % 2 ? 1 : -1) * (120 + i * 30), vy: -520 + i * 60, g: 1800, s: 14, life: 1, max: 1, c: i % 2 ? '#d9b98a' : '#b8946a' });
 }
 function updateBumps(dt) { const L = G.L; for (const b of L.bumps) b.t -= dt; L.bumps = L.bumps.filter(b => b.t > 0); }
 function bumpOffset(L, tx, ty) { for (const b of L.bumps) if (b.tx === tx && b.ty === ty) return -Math.sin((1 - b.t / BUMP_TIME) * Math.PI) * 10; return 0; }

@@ -23,9 +23,13 @@ for (let li = 0; li < count; li++) {
         const gap = p.onGround && !stand(p.x + p.w / 2 + 24, p.y + 4) && !stand(p.x + p.w / 2 + 70, p.y + 4);
         const foe = g.L.enemies.some(e => !e.knocked && !e.gone && e.x - p.x > 0 && e.x - p.x < 170 && Math.abs(e.y - p.y) < 70);
         if (p.onGround && (wall || gap || foe) && hold <= 0) hold = 30;
+        // double jump near the top of a jump when a wall is still in the way, or when falling with no ground anywhere below
+        let pitBelow = true; for (let y = p.y + 4; y < g.L.ph; y += T_ / 2) if (stand(p.x + 20, y)) { pitBelow = false; break; }
+        let dj = false;
+        if (!p.onGround && p.airJumps === 0 && p.vy > -80 && (wall || (p.vy > 0 && pitBelow))) { dj = true; hold = 26; }
         // Fabio roars whenever an enemy (flyers included) is close ahead: stunned enemies are harmless
         const near = g.L.enemies.some(e => !e.knocked && !e.gone && e.x - p.x > -40 && e.x - p.x < 300);
-        __game.input({ x: 1, run: true, jump: hold > 0, jumpEdge: hold === 30, roarEdge: near && g.roarCd === 0 });
+        __game.input({ x: 1, run: true, jump: hold > 0, jumpEdge: hold === 30 || dj, roarEdge: near && g.roarCd === 0 });
         hold--; __game.steps(1); steps++;
       }
       return { done: !!g.done, falls: g.falls, kos: g.kos, hits: g.hits, roars: g.roars, x: Math.round(g.p.x / T_), steps, amber: g.amber };
@@ -36,10 +40,10 @@ for (let li = 0; li < count; li++) {
 
 test('the level map is well formed: one start, one goal, no stray characters', async ({ page }) => {
   const bad = await page.evaluate(() => __game.LEVELS.map((L, i) => {
-    const s = L.map.join('\n'), out = [];
+    const s = L.map.join('\n') + (L.areas || []).map(a => '\n' + a.map.join('\n')).join(''), out = [];
     if ((s.match(/P/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one P`);
     if ((s.match(/G/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one G`);
-    const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbft]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
+    const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
     return out;
   }).flat());
   expect(bad).toEqual([]);

@@ -7,18 +7,20 @@ const STEP = 1 / 60;
 let last = 0, acc = 0, testOverride = null, manual = false;
 
 function uiTap(p) { // taps that are not on a button: the start card can be tapped anywhere
+  if (scene === 'play' && G && G.menu) return true; // the open menu swallows taps beside its buttons
   if (scene === 'play' && G && G.intro) { G.intro = false; toast(G.def.name, '#ffe08a'); return true; }
   return false;
 }
 function uiConfirm() {
   if (!G) return;
-  if (G.intro) uiTap({ x: 0, y: 0 });
+  if (G.menu) menuConfirm();
+  else if (G.intro) uiTap({ x: 0, y: 0 });
   else if (G.done > 1.6) { restartLevel(); }
 }
 function step(dt) {
   T += dt; DT = dt;
   if (window.updateReady && G && G.intro) { window.updateReady = false; location.reload(); return; } // new release: reload while nothing is going on
-  const raw = testOverride ? Object.assign({ x: 0, run: false, jump: false, jumpEdge: false, fireEdge: false, roarEdge: false, pause: false, restart: false }, testOverride) : pollInput();
+  const raw = testOverride ? Object.assign({ x: 0, down: false, run: false, jump: false, jumpEdge: false, fireEdge: false, roarEdge: false, pause: false, restart: false }, testOverride) : pollInput();
   if (testOverride) testOverride.jumpEdge = testOverride.fireEdge = testOverride.roarEdge = false;
   if (scene === 'play') stepPlay(dt, raw);
 }
@@ -43,7 +45,7 @@ requestAnimationFrame(frame);
 // Test hook: tests freeze the loop (manual) and drive steps with a fixed input.
 window.__game = {
   get G() { return G; }, get save() { return save; },
-  PHYS, REX, TILE, LEVELS,
+  PHYS, REX, REX_BIG, MOVES, TILE, LEVELS,
   manual(on = true) { manual = on; },
   input(o) { testOverride = o ? Object.assign({}, o) : null; },
   press() { if (testOverride) { testOverride.jump = true; testOverride.jumpEdge = true; } },

@@ -4,16 +4,16 @@ const { openGame, customMap } = require('./helpers');
 
 test.beforeEach(async ({ page }) => { await openGame(page); });
 
-const fireRex = () => { const g = __game.G; g.p.fire = true; g.p.big = true; g.p.w = 66; g.p.h = 92; };
+const fireRex = () => { const g = __game.G; g.p.fire = true; g.p.big = true; g.p.w = __game.REX_BIG.w; g.p.h = __game.REX_BIG.h; };
 
 test('the chili block releases a Chili-Schote that turns small Rex into fire Rex', async ({ page }) => {
   await customMap(page, ['          ', '          ', '          ', '  F       ', '          ', '          ', '  P       ', '##########']);
   const r = await page.evaluate(() => {
     const g = __game.G; __game.input({ jump: true, jumpEdge: true }); __game.steps(40); __game.input({}); __game.steps(60);
     __game.input({ x: 1 }); __game.steps(30); __game.input({ x: -1 }); __game.steps(60);
-    return { fire: g.p.fire, big: g.p.big, h: g.p.h, tile: __game.tile(2, 3) };
+    return { fire: g.p.fire, big: g.p.big, h: g.p.h === __game.REX_BIG.h, tile: __game.tile(2, 3) };
   });
-  expect(r).toEqual({ fire: true, big: true, h: 92, tile: 'U' });
+  expect(r).toEqual({ fire: true, big: true, h: true, tile: 'U' });
 });
 
 test('fireballs bounce along the ground and knock a raptor over', async ({ page }) => {

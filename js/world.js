@@ -3,32 +3,51 @@
 // =====================================================================
 // Tile world
 // =====================================================================
-const SOLID = { '#': 1, 'S': 1, 'A': 1, 'E': 1, 'F': 1, 'B': 1, 'U': 1, 'I': 1 };
+const SOLID = { '#': 1, 'S': 1, 'A': 1, 'E': 1, 'F': 1, 'B': 1, 'U': 1, 'I': 1, 'O': 1 };
 const ONEWAY = { '=': 1 };
 const BLOCKS = { 'A': 1, 'E': 1, 'F': 1, 'B': 1, 'U': 1, 'I': 1 }; // blocks react to a bump from below (see hitBlock)
-const DECOR = { b: 'bush', f: 'fern', t: 'tree' };
+const DECOR = { b: 'bush', f: 'fern', t: 'tree', m: 'shroom' };
 const ENEMY_CHARS = { w: 'weta', r: 'raptor', v: 'ptero' };
 
-// Turns LEVELS[i] into L: the tile grid (entities removed) and lists of amber, enemies, items, decoration, checkpoints, start and goal.
+// A level has areas: area 0 is the main map (def.map), more areas (def.areas[i].map, e.g. a cave) are reached through
+// hollow tree stumps. Stump tops are digits in the map ("11" = a 2-wide stump with the number 1, 'O' below for a taller trunk);
+// standing on a stump and pressing down leads to the stump with the same number in another area.
 function parseLevel(def) {
-  const rows = def.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const L = { def, w, h, pw: w * TILE, ph: h * TILE, grid: [], amber: [], decor: [], cps: [], enemies: [], items: [], bumps: [], start: { x: 2 * TILE, y: (h - 3) * TILE }, goal: null };
+  const areas = [parseArea(def.map, def.theme || 'jungle', def.signs || [])];
+  for (const a of def.areas || []) areas.push(parseArea(a.map, a.theme || 'cave', a.signs || []));
+  return { def, areas, amberTotal: areas.reduce((n, L) => n + L.amberTotal, 0) };
+}
+// One area: the tile grid (entities removed) and lists of amber, enemies, items, decoration, signs, stumps, checkpoints, start and goal.
+function parseArea(rows, theme, signTexts) {
+  const h = rows.length, w = Math.max(...rows.map(r => r.length));
+  const L = { theme, w, h, pw: w * TILE, ph: h * TILE, grid: [], amber: [], decor: [], signs: [], warps: [], cps: [], enemies: [], items: [], bumps: [], start: { x: 2 * TILE, y: (h - 3) * TILE }, goal: null };
   for (let ty = 0; ty < h; ty++) {
     const row = [];
     for (let tx = 0; tx < w; tx++) {
       const c = rows[ty][tx] || ' ', cx = tx * TILE + TILE / 2, by = (ty + 1) * TILE; // centre x, bottom y of the cell
       if (SOLID[c] || ONEWAY[c]) { row.push(c); continue; }
+      if (c >= '1' && c <= '9') { // stump top: extend the stump started on the left, or start a new one
+        row.push('O');
+        const last = L.warps[L.warps.length - 1];
+        if (last && last.n === c && last.ty === ty && last.x1 === tx * TILE) last.x1 += TILE;
+        else L.warps.push({ n: c, ty, top: ty * TILE, x0: tx * TILE, x1: (tx + 1) * TILE });
+        continue;
+      }
       row.push(' ');
       if (c === 'o') L.amber.push({ x: cx, y: ty * TILE + TILE / 2, got: false, ph: tx * 0.7 });
       else if (c === 'P') L.start = { x: cx, y: by };
       else if (c === 'C') L.cps.push({ x: cx, y: by, on: false });
       else if (c === 'G') L.goal = { x: cx, y: by };
       else if (c === 'h') L.items.push(newItem('heart', cx, ty * TILE + TILE / 2, { float: true }));
+      else if (c === 'k') L.items.push(newItem('feather', cx, ty * TILE + TILE / 2 + 10, { float: true }));
+      else if (c === 'i') L.signs.push({ x: cx, y: by, text: '' });
       else if (ENEMY_CHARS[c]) L.enemies.push(newEnemy(ENEMY_CHARS[c], cx, by, L.enemies.length));
       else if (DECOR[c]) L.decor.push({ kind: DECOR[c], x: cx, y: by, seed: tx * 13 + ty });
     }
     L.grid.push(row);
   }
+  for (const wp of L.warps) wp.cx = (wp.x0 + wp.x1) / 2;
+  L.signs.sort((a, b) => a.x - b.x).forEach((sg, i) => { sg.text = signTexts[i] || ''; }); // texts in order from left to right
   const n = ch => rows.join('').split(ch).length - 1;
   L.amberTotal = L.amber.length + n('A') + n('I') + TREE_AMBER * L.decor.filter(d => d.kind === 'tree').length; // loose amber, amber blocks, amber frozen in ice, amber a roar shakes out of trees
   return L;

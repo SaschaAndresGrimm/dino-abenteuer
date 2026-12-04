@@ -2,7 +2,7 @@
 
 A 2D side-scrolling platformer in the browser, a spin-off of [Oli & Fabios Dino-Advent](../dino-advent). Rex carries Oli and Fabio through hand-made jungle levels: run, jump, collect amber, reach the goal gate.
 
-Status: **phase 2**: tile engine and movement, blocks (amber, Glut-Ei, Chili-Schote, brittle, ice), wētā, snow raptors and frost pteros, hearts, fire breath and the roar; gamepad-style touch controls; one level. Story: [docs/STORY.md](docs/STORY.md).
+Status: **phase 2**: tile engine and movement, blocks (amber, Glut-Ei, Chili-Schote, brittle, ice), wētā, snow raptors and frost pteros, hearts, fire breath and the roar, double jump, ducking, Stampfer, gliding with the Feder, dropping through bridges, tree stumps down into a glow-worm cave; gamepad-style touch controls; one feature course (Übungs-Pfad) with a signpost before every move. Story: [docs/STORY.md](docs/STORY.md).
 
 ## Play
 Online: https://saschaandresgrimm.github.io/dino-abenteuer/ (on the iPad: Share → Add to Home Screen, then it also works offline).
@@ -21,9 +21,15 @@ One player controls everything. The tablet controls are laid out like a gamepad:
 | Jump (hold = higher) | Space, ↑, W or K | bottom button (A), also right (B) | bottom button |
 | Running jump | both together | both together | rest the thumb between left and bottom |
 | Fire breath (with the Chili-Schote) | press Shift, J or X | press X | press the left button |
+| Double jump | jump again in the air | A again | bottom button again |
 | Roar | E or B | top button (Y) or a shoulder | top button |
-| Pause | P / Esc | Start | pause button top right |
-| Restart | R | | pause menu |
+| Duck / crawl | ↓ or S on the ground | d-pad down | d-pad down |
+| Stampfer (smash down) | ↓ or S in the air | d-pad down in the air | d-pad down in the air |
+| Drop through a bridge | ↓ + jump | down + A | down + bottom button |
+| Glide (with the Feder) | hold jump while falling | hold A | hold the bottom button |
+| Into a tree stump | ↓ while standing on it | d-pad down | d-pad down |
+| Menu (continue, controls, restart) | P / Esc | Start | Menü button top right |
+| Restart | R | | menu |
 
 ## Develop
 ```bash
