@@ -19,13 +19,18 @@ const PHYS = {
   buffer: 0.12,              // s a jump pressed before landing is remembered
 };
 const REX = { w: 60, h: 76, scale: 0.46, back: 10 }; // hitbox (feet at y), sprite scale, sprite shift back from the hitbox centre
-const FALL_RESPAWN = 0.9; // s between falling out and respawning
+const REX_BIG = { w: 66, h: 92, scale: 0.56, back: 12 }; // with the Glut-Ei: bigger, warm, one extra hit
+const FALL_RESPAWN = 0.9; // s between falling out (or running out of hearts) and respawning
+const MAX_HEARTS = 3, INV_TIME = 1.6, GROW_FREEZE = 0.5; // never hard-code a heart count: use G.maxH
 
 const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 
-function newPlayer(x, y) {
-  return { x, y, w: REX.w, h: REX.h, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, buf: 0, jumping: false, ph: 0, sq: 0, skid: false, air: 0 };
+function newPlayer(x, y, big = false, fire = false) {
+  const S = big ? REX_BIG : REX;
+  return { x, y, py: y, w: S.w, h: S.h, big, fire, fireT: 0, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, buf: 0, jumping: false, ph: 0, sq: 0, skid: false, air: 0, inv: 0, growT: 0 };
 }
+const power = p => p.fire ? 2 : p.big ? 1 : 0; // 0 small, 1 Glut-Rex, 2 Feuer-Rex
+function setSize(p, big) { const S = big ? REX_BIG : REX; p.big = big; p.w = S.w; p.h = S.h; }
 
 function updatePlayer(p, dt, inp, L) {
   const dir = inp.x, top = inp.run ? PHYS.run : PHYS.walk;
@@ -59,6 +64,7 @@ function updatePlayer(p, dt, inp, L) {
   p.vy = Math.min(p.vy + g * dt, PHYS.fallMax);
 
   const vyBefore = p.vy, wasGround = p.onGround;
+  p.py = p.y;
   const hit = moveBody(L, p, dt);
   p.onGround = hit.ground;
   if (hit.ground) {
@@ -66,9 +72,10 @@ function updatePlayer(p, dt, inp, L) {
       p.jumping = false; p.sq = clamp(vyBefore / 900, 0, 1) * 0.22;
       if (vyBefore > 420) { SFX.land(vyBefore > 800); dust(p.x, p.y, vyBefore > 800 ? 8 : 4); }
     }
-    p.coyote = PHYS.coyote; p.air = 0;
+    p.coyote = PHYS.coyote; p.air = 0; G.chain = 0;
   } else { p.coyote = Math.max(0, p.coyote - dt); p.air += dt; }
-  if (hit.head) { p.jumping = false; SFX.land(false); }
+  if (hit.head) { p.jumping = false; if (BLOCKS[tileAt(L, hit.headTx, hit.headTy)]) hitBlock(hit.headTx, hit.headTy); else SFX.bump(); }
+  p.inv = Math.max(0, p.inv - dt); p.growT = Math.max(0, p.growT - dt); p.fireT = Math.max(0, p.fireT - dt);
   p.sq = approach(p.sq, 0, dt * 1.6);
   p.ph += p.onGround ? Math.abs(p.vx) * dt * 0.05 : dt * 2;
 }
@@ -82,7 +89,8 @@ function startLevel(li) { // li: index into LEVELS, or a level definition (tests
   const def = typeof li === 'number' ? LEVELS[li] : li;
   const L = parseLevel(def);
   const p = newPlayer(L.start.x, L.start.y);
-  G = { li, def, L, p, t: 0, amber: 0, falls: 0, cp: { x: L.start.x, y: L.start.y }, fallT: 0, done: 0, paused: false, intro: true, prevJump: false,
+  G = { li, def, L, p, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
+    cp: { x: L.start.x, y: L.start.y }, fallT: 0, done: 0, paused: false, intro: true, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
     cam: { x: 0, y: 0, look: 110 } };
   snapCamera();
   parts = []; toasts = [];
@@ -97,8 +105,9 @@ function stepPlay(dt, raw) {
   if (G.paused) return;
   const L = G.L, p = G.p;
   G.t += dt;
-  const inp = { x: raw.x, run: raw.run, jump: raw.jump, jumpPressed: raw.jumpEdge || (raw.jump && !G.prevJump) };
-  G.prevJump = raw.jump;
+  const inp = { x: raw.x, run: raw.run, jump: raw.jump, jumpPressed: raw.jumpEdge || (raw.jump && !G.prevJump), fire: !!raw.fireEdge, roar: !!raw.roarEdge };
+  G.prevJump = raw.jump; G.inp = inp;
+  if (G.freeze > 0) { G.freeze -= dt; G.p.growT = Math.max(0, G.p.growT - dt); updateParts(dt); updatePops(dt); return; } // the world holds still while Rex grows
 
   if (G.done) { // walk into the goal gate, then show the results
     G.done += dt;
@@ -108,9 +117,17 @@ function stepPlay(dt, raw) {
     if (G.fallT <= 0) respawn();
   } else {
     updatePlayer(p, dt, inp, L);
+    if (inp.fire) breathFire();
+    if (inp.roar) roar();
     if (p.y - p.h > L.ph + 60) fellOut();
     pickups();
   }
+  updateShots(dt);
+  updateRoar(dt);
+  updateItems(dt);
+  updateEnemies(dt);
+  updateBumps(dt);
+  updatePops(dt);
   updateCamera(dt);
   updateParts(dt);
 }
@@ -132,17 +149,47 @@ function pickups() {
   if (L.goal && p.x > L.goal.x - 20 && p.y <= L.goal.y + 4 && p.y > L.goal.y - 200) finishLevel();
 }
 
+// Falling into a pit costs no heart (and keeps the Glut-Ei): Rex just comes back at the last checkpoint.
 function fellOut() {
-  G.fallT = FALL_RESPAWN; G.falls++; SFX.fall();
+  G.fallT = FALL_RESPAWN; G.falls++; G.chain = 0; SFX.fall();
 }
 function respawn() {
-  const p = G.p; Object.assign(p, newPlayer(G.cp.x, G.cp.y)); snapCamera();
+  const p = G.p, big = p.big && !G.ko, fire = p.fire && !G.ko;
+  Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.inv = 1;
+  if (G.ko) { G.hearts = G.maxH; G.ko = false; }
+  snapCamera();
+}
+// A hit: fire Rex loses the fire, big Rex shrinks back (no heart lost either time), small Rex loses a heart;
+// out of hearts = back to the checkpoint with full hearts.
+function hurt(fromX) {
+  const p = G.p;
+  if (p.inv > 0 || G.fallT > 0 || G.done) return;
+  G.hits++; p.inv = INV_TIME; p.vx = (Math.sign(p.x - fromX) || -p.face) * 240; p.vy = -340; p.jumping = false; p.onGround = false;
+  p.fromPow = power(p); // the flicker shows the old and the new look in turn
+  if (p.fire) { p.fire = false; p.growT = 0.6; SFX.shrink(); return; }
+  if (p.big) { setSize(p, false); p.growT = 0.6; SFX.shrink(); return; }
+  G.hearts--; SFX.hurt();
+  if (G.hearts <= 0) { G.hearts = 0; G.ko = true; G.kos++; G.fallT = FALL_RESPAWN; }
+}
+function grow() {
+  const p = G.p;
+  if (p.big) { G.amber += 5; SFX.amber(G.amber); return; } // already big: worth amber
+  p.fromPow = power(p); setSize(p, true); p.growT = 0.6; G.freeze = GROW_FREEZE; SFX.grow();
+  burst(p.x, p.y - p.h / 2, 16, ['#ffb02e', '#ffe08a', '#ff7a3a', '#fff'], 260, 300, 6, 0.6);
+  pop(p.x, p.y - p.h - 30, 'Glut-Rex!');
+}
+function powerFire() { // the Chili-Schote: big and fire in one go
+  const p = G.p;
+  if (p.fire) { G.amber += 5; SFX.amber(G.amber); return; }
+  p.fromPow = power(p); setSize(p, true); p.fire = true; p.growT = 0.6; G.freeze = GROW_FREEZE; SFX.grow();
+  burst(p.x, p.y - p.h / 2, 18, ['#ff5a2a', '#ffb02e', '#ffe08a', '#fff'], 280, 300, 6, 0.6);
+  pop(p.x, p.y - p.h - 30, 'Feuer-Rex!');
 }
 
 function finishLevel() {
   G.done = 0.0001; SFX.goal();
   burst(G.L.goal.x, G.L.goal.y - 120, 40, ['#ff5a4a', '#ffd34d', '#5ad1ff', '#7fd67a', '#fff'], 420, 500, 7, 1.4);
-  const k = String(G.li), total = G.L.amber.length;
+  const k = String(G.li), total = G.L.amberTotal;
   G.total = total;
   if (typeof G.li !== 'number') return; // custom test maps are not saved
   save.done[k] = true; save.amber += G.amber;

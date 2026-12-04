@@ -282,7 +282,7 @@ function drawRaptor(x, y, s, ph, flip, o = {}) {
 }
 
 function drawPtero(x, y, s, ph, flip, o = {}) {
-  const dark = '#4f2a63', mid = '#8e5aa8', light = '#c99be0';
+  const dark = o.dark || '#4f2a63', mid = o.mid || '#8e5aa8', light = o.light || '#c99be0'; // colour options added in Dino-Abenteuer (frost ptero)
   ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -s : s, s);
   if (o.alpha != null) ctx.globalAlpha = Math.max(0, o.alpha);
   const fl = c => c > 0 ? Math.pow(c, 0.75) : -Math.pow(-c, 1.5); // quick upstroke feel, long glide on the downstroke

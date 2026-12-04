@@ -9,11 +9,10 @@ test('level count matches the bot loop', async ({ page }) => {
   expect(await page.evaluate(() => __game.LEVELS.length)).toBe(count);
 });
 for (let li = 0; li < count; li++) {
-  test(`level ${li + 1} can be finished by the bot without falling`, async ({ page }) => {
+  test(`level ${li + 1} can be finished by the bot without falling or running out of hearts`, async ({ page }) => {
     const r = await page.evaluate(li => {
       __game.start(li);
-      const g = __game.G, T_ = __game.TILE, solid = (x, y) => '#S'.includes(__game.tile(Math.floor(x / T_), Math.floor(y / T_)));
-      const stand = (x, y) => '#S='.includes(__game.tile(Math.floor(x / T_), Math.floor(y / T_)));
+      const g = __game.G, T_ = __game.TILE, solid = __game.solid, stand = __game.standable; // the game's own tile rules
       let hold = 0, steps = 0, stuck = 0, back = 0;
       while (!g.done && steps < 60 * 120) {
         const p = g.p, ahead = p.x + p.w / 2 + 40;
@@ -22,13 +21,16 @@ for (let li = 0; li < count; li++) {
         if (back > 0) { back--; __game.input({ x: -1 }); __game.steps(1); steps++; continue; }
         const wall = solid(ahead, p.y - 10) || solid(ahead, p.y - p.h + 10);
         const gap = p.onGround && !stand(p.x + p.w / 2 + 24, p.y + 4) && !stand(p.x + p.w / 2 + 70, p.y + 4);
-        if (p.onGround && (wall || gap) && hold <= 0) hold = 30;
-        __game.input({ x: 1, run: true, jump: hold > 0, jumpEdge: hold === 30 });
+        const foe = g.L.enemies.some(e => !e.knocked && !e.gone && e.x - p.x > 0 && e.x - p.x < 170 && Math.abs(e.y - p.y) < 70);
+        if (p.onGround && (wall || gap || foe) && hold <= 0) hold = 30;
+        // Fabio roars whenever an enemy (flyers included) is close ahead: stunned enemies are harmless
+        const near = g.L.enemies.some(e => !e.knocked && !e.gone && e.x - p.x > -40 && e.x - p.x < 300);
+        __game.input({ x: 1, run: true, jump: hold > 0, jumpEdge: hold === 30, roarEdge: near && g.roarCd === 0 });
         hold--; __game.steps(1); steps++;
       }
-      return { done: !!g.done, falls: g.falls, x: Math.round(g.p.x / T_), steps, amber: g.amber };
+      return { done: !!g.done, falls: g.falls, kos: g.kos, hits: g.hits, roars: g.roars, x: Math.round(g.p.x / T_), steps, amber: g.amber };
     }, li);
-    expect(r, JSON.stringify(r)).toMatchObject({ done: true, falls: 0 });
+    expect(r, JSON.stringify(r)).toMatchObject({ done: true, falls: 0, kos: 0 });
   });
 }
 
@@ -37,7 +39,7 @@ test('the level map is well formed: one start, one goal, no stray characters', a
     const s = L.map.join('\n'), out = [];
     if ((s.match(/P/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one P`);
     if ((s.match(/G/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one G`);
-    const stray = s.replace(/[\n #S=oPCGbft]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
+    const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbft]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
     return out;
   }).flat());
   expect(bad).toEqual([]);

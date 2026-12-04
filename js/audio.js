@@ -30,6 +30,19 @@ function noise(dur, vol = 0.2, freq = 800, at = 0) {
   g.gain.setValueAtTime(vol * sfxVol(), t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + dur + 0.02);
 }
+// Fabio's roar: a growl (sawtooth through a closing low-pass, chopped by a fast tremolo), a breath of noise and a sub thump.
+function roarSound() {
+  if (!AC || !sfxVol()) return;
+  const t0 = AC.currentTime, v = sfxVol();
+  const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(), am = AC.createOscillator(), amG = AC.createGain();
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t0); o.frequency.linearRampToValueAtTime(190, t0 + 0.2); o.frequency.linearRampToValueAtTime(150, t0 + 0.6); o.frequency.exponentialRampToValueAtTime(55, t0 + 1.1);
+  f.type = 'lowpass'; f.frequency.setValueAtTime(1300, t0); f.frequency.exponentialRampToValueAtTime(280, t0 + 1.1);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.32 * v, t0 + 0.03); g.gain.setValueAtTime(0.32 * v, t0 + 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.15);
+  am.frequency.value = 32; amG.gain.value = 0.5; am.connect(amG); amG.connect(g.gain); // growl
+  o.connect(f); f.connect(g); g.connect(master); o.start(t0); am.start(t0); o.stop(t0 + 1.2); am.stop(t0 + 1.2);
+  noise(0.9, 0.3, 1100); noise(0.15, 0.4, 2600);
+  tone(60, 38, 0.5, 'sine', 0.35);
+}
 const SFX = {
   click() { tone(660, 880, 0.06, 'triangle', 0.15); },
   jump(big) { tone(big ? 300 : 340, big ? 760 : 680, 0.16, 'square', 0.09); tone(big ? 150 : 170, big ? 380 : 340, 0.16, 'triangle', 0.1); },
@@ -38,5 +51,17 @@ const SFX = {
   amber(n = 0) { const f = 988 * Math.pow(2, (n % 5) * 2 / 12); tone(f, f, 0.07, 'square', 0.07); tone(f * 1.5, f * 1.5, 0.14, 'triangle', 0.09, 0.05); },
   checkpoint() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.14, i * 0.08)); },
   fall() { tone(700, 120, 0.7, 'triangle', 0.16); },
+  bump() { tone(180, 120, 0.08, 'square', 0.1); noise(0.05, 0.12, 700); },
+  sprout() { [392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.02, 0.1, 'triangle', 0.12, i * 0.06)); },
+  crumble() { noise(0.25, 0.28, 1200); tone(140, 60, 0.2, 'square', 0.08); },
+  grow() { [0, 1, 2, 3, 4, 5].forEach(i => { const f = 262 * Math.pow(2, (i * 2 + (i % 2) * 3) / 12); tone(f, f, 0.08, 'square', 0.08, i * 0.07); }); tone(523, 1047, 0.4, 'triangle', 0.1, 0.42); },
+  shrink() { [5, 4, 3, 2, 1, 0].forEach((n, i) => { const f = 262 * Math.pow(2, n * 2 / 12); tone(f, f, 0.07, 'square', 0.07, i * 0.06); }); },
+  hurt() { tone(520, 180, 0.22, 'sawtooth', 0.08); noise(0.1, 0.15, 900); },
+  oof() { tone(300, 140, 0.15, 'triangle', 0.14); },
+  stomp(chain = 1) { const f = 330 * Math.pow(2, Math.min(chain - 1, 7) * 2 / 12); noise(0.06, 0.18, 1500); tone(f, f * 2, 0.12, 'square', 0.09, 0.02); }, // the bounce climbs with the chain
+  heart() { tone(659, 659, 0.08, 'triangle', 0.14); tone(988, 988, 0.2, 'triangle', 0.14, 0.08); },
+  fire() { noise(0.18, 0.25, 1800); tone(220, 90, 0.18, 'sawtooth', 0.07); },
+  melt() { noise(0.45, 0.2, 3000); tone(1200, 400, 0.3, 'sine', 0.06); },
+  roar() { roarSound(); },
   goal() { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.6 : 0.14, 'square', 0.08, i * 0.12)); [262, 330, 392, 523].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.12, 0.36 + i * 0.12)); },
 };

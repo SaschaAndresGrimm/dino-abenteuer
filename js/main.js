@@ -18,8 +18,8 @@ function uiConfirm() {
 function step(dt) {
   T += dt; DT = dt;
   if (window.updateReady && G && G.intro) { window.updateReady = false; location.reload(); return; } // new release: reload while nothing is going on
-  const raw = testOverride ? Object.assign({ x: 0, run: false, jump: false, jumpEdge: false, pause: false, restart: false }, testOverride) : pollInput(dt);
-  if (testOverride) testOverride.jumpEdge = false;
+  const raw = testOverride ? Object.assign({ x: 0, run: false, jump: false, jumpEdge: false, fireEdge: false, roarEdge: false, pause: false, restart: false }, testOverride) : pollInput(dt);
+  if (testOverride) testOverride.jumpEdge = testOverride.fireEdge = testOverride.roarEdge = false;
   if (scene === 'play') stepPlay(dt, raw);
 }
 function draw() {
@@ -47,7 +47,11 @@ window.__game = {
   manual(on = true) { manual = on; },
   input(o) { testOverride = o ? Object.assign({}, o) : null; },
   press() { if (testOverride) { testOverride.jump = true; testOverride.jumpEdge = true; } },
+  fire() { if (testOverride) testOverride.fireEdge = true; },
+  roar() { if (testOverride) testOverride.roarEdge = true; },
   steps(n) { for (let i = 0; i < n; i++) step(STEP); },
   start(li = 0) { startLevel(li); G.intro = false; },
   tile(tx, ty) { return tileAt(G.L, tx, ty); },
+  solid(x, y) { return isSolid(G.L, Math.floor(x / TILE), Math.floor(y / TILE)); },
+  standable(x, y) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return isSolid(G.L, tx, ty) || isOneWay(G.L, tx, ty); },
 };

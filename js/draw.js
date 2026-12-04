@@ -156,6 +156,38 @@ function paintBridge(open, v) {
   if (lEnd) { ctx.moveTo(x0, 0); ctx.lineTo(x0, 15); } if (rEnd) { ctx.moveTo(x1, 0); ctx.lineTo(x1, 15); }
   ctx.stroke();
 }
+// A amber block, E egg block, U used block, B brittle block: carved sandstone, outlined like the other tiles
+function paintBlock(c, v) {
+  const used = c === 'U', brittle = c === 'B';
+  const top = used ? '#a89c88' : brittle ? '#f0dcb4' : '#ecd09a', mid = used ? '#8a7f6c' : brittle ? '#d8bc8a' : '#cfa765', bot = used ? '#6a6050' : brittle ? '#b8966a' : '#a87c44';
+  rr(1, 1, TILE - 2, TILE - 2, 8); ctx.fillStyle = vgrad(0, TILE, top, mid, bot); ctx.fill();
+  rr(4, 4, TILE - 8, TILE - 8, 6); ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2; ctx.stroke();
+  if (c === 'A' || c === 'E' || c === 'F') {
+    ctx.strokeStyle = 'rgba(110,60,20,.35)'; ctx.lineWidth = 2; // carved rays around the socket
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2; ctx.beginPath(); ctx.moveTo(24 + Math.cos(a) * 15, 24 + Math.sin(a) * 15); ctx.lineTo(24 + Math.cos(a) * 20, 24 + Math.sin(a) * 20); ctx.stroke(); }
+    circle(24, 24, 14, 'rgba(80,40,10,.45)');
+    if (c === 'A') drawAmber(24, 24, 11);
+    else if (c === 'E') drawEgg(24, 25, 11, '#ffcf6a', '#ff8a3a', 0, 0.15);
+    else drawPepper(24, 24, 0.75, 0.6);
+  } else if (used) {
+    ell(24, 24, 11, 11, 0, 'rgba(40,30,20,.45)'); ell(24, 26, 8, 7, 0, 'rgba(0,0,0,.25)');
+  } else if (brittle) {
+    ctx.strokeStyle = 'rgba(90,60,30,.75)'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(10, 4); ctx.lineTo(18, 18); ctx.lineTo(12, 28); ctx.lineTo(20, 44); ctx.moveTo(18, 18); ctx.lineTo(34, 22); ctx.lineTo(44, 14); ctx.moveTo(34, 22); ctx.lineTo(36, 36); ctx.lineTo(30, 44); ctx.stroke();
+    circle(38, 38, 2, 'rgba(90,60,30,.5)'); circle(8, 36, 1.6, 'rgba(90,60,30,.5)');
+  }
+  rr(1, 1, TILE - 2, TILE - 2, 8); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+}
+// I: Frostzahn's ice with a frozen amber inside; only fire melts it
+function paintIce(v) {
+  rr(1, 1, TILE - 2, TILE - 2, 6); ctx.fillStyle = vgrad(0, TILE, '#e6f7ff', '#a9dcf5', '#6fb4dc'); ctx.fill();
+  ctx.save(); ctx.globalAlpha = 0.55; drawAmber(24, 25, 10); ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(8, 12); ctx.lineTo(16, 6); ctx.moveTo(8, 20); ctx.lineTo(22, 8); ctx.stroke();
+  ctx.strokeStyle = 'rgba(80,140,190,.6)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(30 + (v % 3) * 2, 30); ctx.lineTo(40, 40); ctx.moveTo(34, 34); ctx.lineTo(42, 30); ctx.stroke();
+  ctx.fillStyle = '#ffffff'; for (const [x, w] of [[6, 8], [18, 6], [30, 10]]) { ctx.beginPath(); ctx.moveTo(x, 1); ctx.lineTo(x + w, 1); ctx.lineTo(x + w / 2, 7 + (x % 5)); ctx.closePath(); ctx.fill(); } // frosty lip
+  rr(1, 1, TILE - 2, TILE - 2, 6); ctx.lineWidth = 3; ctx.strokeStyle = '#1d3a52'; ctx.stroke();
+}
 function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && tileAt(L, tx, ty - d - 1) === '#') d++; return d; }
 function drawTiles(L, cam) {
   const S = TILE + TPAD * 2, tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1), tx1 = Math.min(L.w - 1, Math.ceil((cam.x + W) / TILE));
@@ -169,7 +201,15 @@ function drawTiles(L, cam) {
     if (c === '#') { const d = groundDepth(L, tx, ty); spr = tileSprite(`g${open}.${d}.${v}`, () => paintGround(open, d, v)); }
     else if (c === 'S') spr = tileSprite(`s${open & 1}.${v % 3}`, () => paintStone(open, v));
     else if (c === '=') spr = tileSprite(`b${open & 10}.${v % 2}`, () => paintBridge(open, v));
-    if (spr) ctx.drawImage(spr, tx * TILE - cam.x - TPAD, ty * TILE - cam.y - TPAD, S, S);
+    else if (c === 'I') spr = tileSprite(`i${v % 3}`, () => paintIce(v));
+    else if (BLOCKS[c]) spr = tileSprite(`k${c}`, () => paintBlock(c, v));
+    const by = BLOCKS[c] ? bumpOffset(L, tx, ty) : 0;
+    if (spr) ctx.drawImage(spr, tx * TILE - cam.x - TPAD, ty * TILE - cam.y - TPAD + by, S, S);
+    if (c === 'A' || c === 'E' || c === 'F') { // a live shimmer says "hit me"
+      const x = tx * TILE - cam.x + 24, y = ty * TILE - cam.y + 24 + by, ph = T * 2.4 + tx * 0.9;
+      glow(x, y, 30, c === 'A' ? '255,200,90' : c === 'E' ? '255,150,60' : '255,90,50', 0.22 + 0.12 * Math.sin(ph));
+      const tw = (ph % 3.2); if (tw < 0.5) { ctx.save(); ctx.globalAlpha = Math.sin(tw / 0.5 * Math.PI); drawStar(x + 8, y - 9, 5, '#fff'); ctx.restore(); }
+    }
   }
 }
 
@@ -180,6 +220,7 @@ function drawDecor(L, cam) {
   for (const d of L.decor) {
     const x = d.x - cam.x, y = d.y - cam.y; if (x < -200 || x > W + 200) continue;
     ctx.lineJoin = 'round';
+    ctx.save(); if (d.shake) { ctx.translate(x, y); ctx.rotate(Math.sin(T * 40) * 0.05 * d.shake); ctx.translate(-x, -y); } // a roar rattles plants
     if (d.kind === 'bush') {
       const blobs = [[-26, -12, 18], [0, -22, 24], [24, -12, 18], [10, -8, 16], [-12, -6, 16]];
       for (const [dx, dy, r] of blobs) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r + 2.5, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
@@ -202,9 +243,11 @@ function drawDecor(L, cam) {
         ctx.save(); ctx.translate(x + 14, y - 170); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, -18, len, 22); ctx.quadraticCurveTo(len * 0.5, 6, 0, 0);
         ctx.fillStyle = i % 2 ? '#3f9e48' : '#5fc35a'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
       }
+      if (!d.shaken) for (const [ax, ay] of [[0, -150], [26, -146], [-14, -158]]) drawAmber(x + 14 + ax, y + ay - 10, 7); // amber hidden in the crown
       circle(x + 8, y - 166, 7, '#7a4a20'); circle(x + 20, y - 164, 7, '#8a5a28');
       ctx.restore();
     }
+    ctx.restore();
   }
 }
 function drawCheckpoints(L, cam) {
@@ -243,25 +286,121 @@ function drawAmberAll(L, cam) {
 }
 
 // =====================================================================
+// Enemies and items
+// =====================================================================
+const SNOW_RAPTOR = { col: '#e4f1fb', dark: '#86a9c9', fea: '#8fd3ff', belly: '#ffffff' };
+const FROST_PTERO = { dark: '#2f5a7a', mid: '#6fa8d0', light: '#cfeaff' };
+function stunStars(x, y) { for (let i = 0; i < 3; i++) { const a = T * 5 + i * 2.1; drawStar(x + Math.cos(a) * 18, y + Math.sin(a) * 6, 6, '#ffe08a'); } }
+function drawWeta(x, y, s, ph, flip) { // giant wētā: brown armour, spiky hind legs, very long antennae
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -s : s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const kick = Math.sin(ph * 2) * 0.15;
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; // legs, outline pass
+  const legs = () => { ctx.beginPath(); ctx.moveTo(4, -12); ctx.lineTo(-6, -2); ctx.lineTo(2, 0); ctx.moveTo(-6, -14); ctx.lineTo(-14, -26 - kick * 10); ctx.lineTo(-26, -2); ctx.moveTo(-10, -12); ctx.lineTo(-20, -20 - kick * 8); ctx.lineTo(-30, -1); ctx.moveTo(12, -12); ctx.lineTo(18, -1); ctx.stroke(); };
+  legs(); ctx.strokeStyle = '#6a4220'; ctx.lineWidth = 2.6; legs();
+  ctx.fillStyle = INK; for (const [sx, sy] of [[-17, -23], [-22, -14], [-23, -18]]) circle(sx, sy, 1.6, INK); // leg spikes
+  ell(-6, -14, 17, 11, 0.12, INK); ell(-6, -14, 15, 9, 0.12, '#a5713e'); // abdomen
+  ctx.strokeStyle = 'rgba(60,30,10,.55)'; ctx.lineWidth = 1.6; for (const sx of [-14, -8, -2]) { ctx.beginPath(); ctx.moveTo(sx, -22); ctx.lineTo(sx + 2, -6); ctx.stroke(); }
+  ell(9, -15, 10, 9, 0, INK); ell(9, -15, 8.4, 7.4, 0, '#8a5a2c'); // thorax
+  ell(18, -14, 7, 7, 0, INK); ell(18, -14, 5.6, 5.6, 0, '#9a6a36'); // head
+  circle(20, -16, 2.2, '#fff'); circle(20.6, -16, 1.2, INK);
+  ctx.strokeStyle = INK; ctx.lineWidth = 1.6; // antennae
+  for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(20, -19); ctx.quadraticCurveTo(34, -40 - k * 6, 30 + Math.sin(T * 3 + k) * 4, -52 - k * 4); ctx.stroke(); }
+  ell(-10, -19, 6, 2.5, -0.2, 'rgba(255,255,255,.3)');
+  ctx.restore();
+}
+function drawEnemies(L, cam) {
+  for (const e of L.enemies) {
+    if (e.gone) continue;
+    const x = e.x - cam.x, y = e.y - cam.y; if (x < -120 || x > W + 120) continue;
+    ctx.save();
+    if (e.knocked) { ctx.translate(x, y - e.h / 2); ctx.rotate(e.spin); ctx.scale(1, -1); ctx.translate(-x, -(y - e.h / 2)); }
+    else if (e.kind !== 'ptero') ell(x, y + 2, e.w * 0.45, 4, 0, 'rgba(0,0,0,.2)'); // flyers cast no ground shadow
+    if (e.stun > 0 && !e.knocked) { ctx.translate(x, y); ctx.rotate(Math.sin(T * 18) * 0.06); ctx.translate(-x, -y); } // dizzy
+    if (e.kind === 'weta') drawWeta(x, y, 1, e.ph, e.dir < 0); // all sprites face right; flip when moving left
+    else if (e.kind === 'raptor') oRaptor(x, y, 0.42, e.ph, e.dir < 0, SNOW_RAPTOR);
+    else if (e.kind === 'ptero') oPtero(x, y - e.h / 2, 0.62, e.ph, e.dir < 0, FROST_PTERO);
+    ctx.restore();
+    if (e.stun > 0 && !e.knocked) stunStars(x, y - e.h - 12);
+  }
+}
+function drawItems(L, cam, rising) {
+  for (const it of L.items) {
+    if (it.got || (it.rise > 0) !== rising) continue;
+    const x = it.x - cam.x, y = it.y - cam.y; if (x < -60 || x > W + 60) continue;
+    if (it.kind === 'egg') {
+      glow(x, y - 18, 40, '255,150,60', 0.5);
+      drawEgg(x, y - 18, 17, '#ffcf6a', '#ff8a3a', 0, Math.sin(T * 6 + it.ph) * 0.12);
+    } else if (it.kind === 'chili') {
+      glow(x, y - 18, 40, '255,90,50', 0.5);
+      drawPepper(x, y - 18, 1.1, 0.5 + Math.sin(T * 6 + it.ph) * 0.15);
+    } else if (it.kind === 'amber') {
+      glow(x, y - 12, 22, '255,190,80', 0.45); drawAmber(x, y - 12, 11);
+    } else if (it.kind === 'heart') {
+      const b = it.float ? Math.sin(T * 3 + it.ph) * 4 : 0;
+      glow(x, y - 16 + b, 30, '255,110,130', 0.45); drawHeart(x, y - 14 + b, 1.15, true);
+    }
+  }
+}
+function drawPops(cam) {
+  for (const q of G.pops) {
+    const x = q.x - cam.x, y = q.y - cam.y, a = clamp(q.t * 4, 0, 1);
+    ctx.save(); ctx.globalAlpha = a;
+    if (q.kind === 'amber') drawAmber(x, y, 13); else otxt(q.text, x, y, 22, '#fff3b0', 'rgba(0,0,0,.7)', 5);
+    ctx.restore();
+  }
+}
+
+// =====================================================================
 // Rex and the play screen
 // =====================================================================
+const FIRE_REX = { body: '#e8743a', dark: '#b0451f', belly: '#ffe3b0', spike: '#ffd34d' }; // Feuer-Rex colours
 function drawRexPlayer(p, cam) {
   if (G.fallT > 0) return;
-  const x = p.x - p.face * REX.back - cam.x, y = p.y - cam.y;
-  if (p.onGround) ell(x + p.face * REX.back, y + 2, 26, 5, 0, 'rgba(0,0,0,.22)');
-  const jaw = G.done ? 0.6 : !p.onGround && p.vy < -200 ? 0.25 : 0;
+  const flick = p.growT > 0 && Math.floor(p.growT * 14) % 2 === 0, pw = flick ? (p.fromPow || 0) : power(p); // grow/shrink flicker between old and new look
+  const big = pw >= 1, S = big ? REX_BIG : REX;
+  const x = p.x - p.face * S.back - cam.x, y = p.y - cam.y;
+  if (p.onGround) ell(x + p.face * S.back, y + 2, big ? 32 : 26, 5, 0, 'rgba(0,0,0,.22)');
+  if (big) glow(x + p.face * S.back, y - 50, 80, pw === 2 ? '255,120,60' : '255,170,80', 0.3 + 0.08 * Math.sin(T * 4)); // Glut-Rex is warm
+  let jaw = G.done ? 0.6 : !p.onGround && p.vy < -200 ? 0.25 : 0;
+  if (p.fireT > 0) jaw = Math.max(jaw, 0.55);
+  if (G.roarT > 0) jaw = Math.max(jaw, 0.9); // Fabio roars, Rex roars with him (and the boys cheer: jaw > 0.5)
   const lean = p.skid ? -0.25 * p.face : clamp(p.vx / PHYS.run, -1, 1) * 0.08 * p.face;
-  oRex(x, y, REX.scale, p.ph, jaw, { rider: true, flip: p.face < 0, air: !p.onGround, vy: p.vy, sq: p.sq, lean, joy: !!G.done });
+  const alpha = p.inv > 0 && Math.floor(T * 16) % 2 ? 0.35 : 1;
+  oRex(x, y, S.scale, p.ph, jaw, Object.assign({ rider: true, flip: p.face < 0, air: !p.onGround, vy: p.vy, sq: p.sq, lean, joy: !!G.done, alpha, hurt: p.inv > INV_TIME - 0.4 ? 1 : 0, fire: p.fireT > 0 }, pw === 2 ? FIRE_REX : null));
+}
+function drawShots(cam) {
+  const fc = fireOf(save.equip.fire || 0);
+  for (const s of G.shots) {
+    const x = s.x - cam.x, y = s.y - s.h / 2 - cam.y, fl = 1 + 0.12 * Math.sin(T * 45), r = 22 * fl;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r); g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.35, `rgba(${fc.a},.95)`); g.addColorStop(0.7, `rgba(${fc.b},.5)`); g.addColorStop(1, `rgba(${fc.c},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    for (let k = 1; k <= 3; k++) { ctx.globalAlpha = 0.45 / k; circle(x - Math.sign(s.vx) * k * 9, y + Math.sin(T * 30 + k) * 2, 9 - k * 2, fc.ball); }
+    ctx.globalAlpha = 1;
+  }
+}
+function drawRings(cam) {
+  for (const r of G.rings) {
+    if (r.delay > 0) continue;
+    const a = clamp(r.t / 0.7, 0, 1);
+    ctx.strokeStyle = `rgba(255,240,190,${0.8 * a})`; ctx.lineWidth = 7 * a + 1; ctx.beginPath(); ctx.arc(r.x - cam.x, r.y - cam.y, r.r, 0, Math.PI * 2); ctx.stroke();
+  }
 }
 function drawPlay() {
   const L = G.L, cam = { x: Math.round(G.cam.x * tileK) / (tileK || 1), y: Math.round(G.cam.y * tileK) / (tileK || 1) };
+  if (G.shake > 0) { cam.x += (Math.random() - 0.5) * 12 * G.shake; cam.y += (Math.random() - 0.5) * 12 * G.shake; } // roar shake (effect only)
   drawBackdrop(cam);
   drawDecor(L, cam);
   drawGoal(L, cam);
+  drawItems(L, cam, true); // still rising out of their block: behind it
   drawTiles(L, cam);
   drawCheckpoints(L, cam);
   drawAmberAll(L, cam);
+  drawItems(L, cam, false);
+  drawEnemies(L, cam);
   drawRexPlayer(G.p, cam);
+  drawShots(cam);
+  drawRings(cam);
+  drawPops(cam);
   ctx.save(); ctx.translate(0, -cam.y); drawParts(cam.x); ctx.restore();
   drawHud();
   if (touchMode && !G.done && !G.intro) drawTouch();
@@ -271,9 +410,11 @@ function drawPlay() {
   else if (G.done > 1.4) drawResults();
 }
 function drawHud() {
-  const total = G.L.amber.length;
+  const total = G.L.amberTotal;
   rr(14, 12, 150, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
   drawAmber(40, 34, 14); otxt(`${G.amber} / ${total}`, 104, 35, 24, '#ffe08a', 'rgba(0,0,0,.6)', 5);
+  rr(174, 12, 22 + G.maxH * 34, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
+  for (let i = 0; i < G.maxH; i++) drawHeart(202 + i * 34, 36, 1.05, i < G.hearts);
   if (!G.intro && !G.done) button('', W - 66, 12, 52, 48, () => { G.paused = !G.paused; }, { icon: icon('pause'), color: '#e8dcc0' });
   if (G.fallT > 0) otxt('Hoppla!', W / 2, H / 2 - 30, 44, '#fff', 'rgba(0,0,0,.6)', 7);
 }
@@ -289,6 +430,10 @@ function drawTouch() {
   touchButton(PAD.l.x, PAD.l.y, PAD.rad, dir < 0, arrowGlyph(-1));
   touchButton(PAD.r.x, PAD.r.y, PAD.rad, dir > 0, arrowGlyph(1));
   if (dir && holdT > RUN_HOLD) { const x = dir < 0 ? PAD.l.x : PAD.r.x; ctx.save(); ctx.globalAlpha = 0.7; ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(x, PAD.l.y, PAD.rad + 8, 0, 7); ctx.stroke(); ctx.restore(); }
+  // Fabio's roar: his face on the button, a ring that fills up while the roar recharges
+  touchButton(ROAR_BTN.x, ROAR_BTN.y, ROAR_BTN.rad, G.roarT > 0, (x, y) => { ctx.save(); if (G.roarCd > 0) ctx.globalAlpha = 0.45; drawPortrait('fabio', x, y, ROAR_BTN.rad - 10); ctx.restore(); });
+  if (G.roarCd > 0) { ctx.strokeStyle = '#ffb02e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(ROAR_BTN.x, ROAR_BTN.y, ROAR_BTN.rad + 6, -Math.PI / 2, -Math.PI / 2 + (1 - G.roarCd / ROAR.cd) * Math.PI * 2); ctx.stroke(); }
+  if (G.p.fire) touchButton(FIRE_BTN.x, FIRE_BTN.y, FIRE_BTN.rad, G.p.fireT > 0, (x, y) => ico('fire', x, y, 44));
   touchButton(JUMP_BTN.x, JUMP_BTN.y, JUMP_BTN.rad, jmp, (x, y) => { ctx.beginPath(); ctx.moveTo(x, y - 26); ctx.lineTo(x + 24, y + 2); ctx.lineTo(x + 10, y + 2); ctx.lineTo(x + 10, y + 22); ctx.lineTo(x - 10, y + 22); ctx.lineTo(x - 10, y + 2); ctx.lineTo(x - 24, y + 2); ctx.closePath(); ctx.fillStyle = INK; ctx.fill(); });
 }
 function drawIntro() {

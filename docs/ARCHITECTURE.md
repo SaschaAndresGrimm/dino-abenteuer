@@ -10,9 +10,10 @@ Plain JavaScript in `js/*.js`, loaded by `index.html` in this order (one shared 
 | `characters.js` | Copied from Dino-Advent: `drawRex` (with Oli and Fabio riding), `drawOli`, `drawChili`, raptors, compys, `drawAmber` … |
 | `audio.js` | Small Web Audio synth: `tone`, `noise`, `SFX` |
 | `levels.js` | `LEVELS`: hand-made tile maps (legend in the file) |
-| `world.js` | `parseLevel` (map → grid + amber, decoration, checkpoints, start, goal), `tileAt`, `moveBody` (tile collision) |
+| `world.js` | `parseLevel` (map → grid + amber, enemies, items, decoration, checkpoints, start, goal), `tileAt`, `moveBody` (tile collision) |
+| `enemies.js` | `ENEMY` table, `updateEnemies` (wake-up, hop/patrol/fly, cliff turn, stun), `touchEnemy` (stomp or hurt), `knock`; items (`newItem`, `updateItems`, `collect`); blocks (`hitBlock`, bump animation); fire breath (`FIRE`, `breathFire`, `updateShots`, `meltAt`); Fabio's roar (`ROAR`, `roar`, `updateRoar`, `TREE_AMBER`); pop-ups |
 | `input.js` | `pollInput(dt)`: keyboard, gamepad and touch merged into `{ x, run, jump, jumpEdge, pause, restart }` |
-| `play.js` | `PHYS` tuning, `updatePlayer`, level flow (`startLevel`, `stepPlay`, pickups, checkpoints, falling out, `finishLevel`), camera (`CAM`) |
+| `play.js` | `PHYS`/`REX`/`REX_BIG` tuning, `updatePlayer`, level flow (`startLevel`, `stepPlay`, pickups, checkpoints, falling out, `finishLevel`), health (`hurt`, `grow`, `respawn`), camera (`CAM`) |
 | `draw.js` | Parallax backdrop, cached tile sprites, decoration, checkpoints, goal gate, amber, Rex, HUD, touch controls, overlays |
 | `main.js` | Fixed-step loop (`step` at 1/60 s, `draw`), UI taps, test hook `window.__game` |
 
@@ -25,6 +26,14 @@ Plain JavaScript in `js/*.js`, loaded by `index.html` in this order (one shared 
 - Rising into a ceiling corner by less than `CORNER_NUDGE` px slides Rex past it instead of stopping the jump.
 - The level is walled at its left and right edges; below the map is a pit (`fellOut` → respawn at the last checkpoint after `FALL_RESPAWN`).
 
+## Blocks, items, enemies, health
+- Blocks (`A` amber, `E` egg, `B` brittle, `U` used) are solid tiles listed in `BLOCKS`. When Rex's head hits one, `updatePlayer` calls `hitBlock` with the column under the middle of his head: `A` pays one amber, `E` releases the Glut-Ei (it rises, hops off towards where Rex faces and stops on the ground below), `B` breaks only for big Rex, everything bumps and knocks enemies standing on top.
+- Enemies sleep until Rex is within `WAKE_DIST`. `touchEnemy` decides: Rex falling with his feet above the enemy's head in the previous step (`p.py`) stomps (bounce, higher with jump held; chain counter `G.chain`, from 3 in a row each stomp pays an amber), anything else is `hurt`.
+- Health: `G.hearts` of `G.maxH` (never hard-code the count). `hurt` shrinks big Rex (no heart lost) or costs a heart, then `INV_TIME` of blinking safety. Out of hearts = back to the last checkpoint with full hearts (`G.kos`). Falling into a pit costs no heart and keeps the Glut-Ei.
+- Power: `power(p)` is 0 small, 1 Glut-Rex (`p.big`), 2 Feuer-Rex (`p.fire`, always big). A hit steps one level down; `grow`/`powerFire` freeze the world for `GROW_FREEZE` while Rex flickers between the old (`p.fromPow`) and the new look (`p.growT`).
+- Fire (`F` block → Chili-Schote): the run button's press (keyboard/gamepad) or the flame button (touch) spits a fireball, at most `FIRE.max` at a time. Fireballs bounce along the ground, knock enemies over and melt ice blocks (`I`, each holds one amber).
+- Roar: always available with a cooldown, on its own button (touch: Fabio's face in the middle of the bottom edge). Stunned enemies (`e.stun`) are harmless and still stompable; trees drop `TREE_AMBER` once. A roar is never required to finish a level; the level bot uses it whenever an enemy is close ahead.
+
 ## Camera
 Horizontal: Rex sits behind the centre with `CAM.look` px of view ahead, swinging over slowly when he turns. Vertical: the camera only re-centres when Rex lands, or when he leaves the top/bottom band (so small hops do not shake the view). Both clamp to the level.
 
@@ -33,6 +42,7 @@ Tiles are painted once per look (open sides, depth, variant) into small canvases
 
 ## Roadmap
 1. **Prototype** (done): tile engine, movement feel, camera, keyboard/gamepad/touch, one level, tests.
-2. **Core:** hittable blocks (amber block, breakable block), 3 enemies (compy walker, shell-like armoured enemy to kick, flyer), power-ups (egg = bigger Rex with an extra hit, Chili pepper = fire breath), hearts and hurt.
-3. **World 1:** 4 levels + boss fortress, overworld map with paths, save progress.
+2. **Core** (done): blocks (amber, egg, brittle), wētā and snow raptor, Glut-Ei (big Rex, one extra hit), hearts and hurt.
+2b. **Core, part 2** (done): Chili-Schote with fire breath, ice blocks, Fabio's roar, frost ptero. The Krallenkönig helper spots follow with world 4.
+3. **World 1 (Farn-Dschungel, see STORY.md):** 4 levels + boss fortress (Frost-Raptor Zack), overworld map with paths, save progress.
 4. **Later:** more worlds, secret exits, story with Götti and the Krallenkönig, music (song engine from Dino-Advent), shop.

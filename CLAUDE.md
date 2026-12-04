@@ -24,8 +24,13 @@ Playwright needs Node 20+ (`/opt/homebrew/bin/node` on the dev Mac; the default 
 - Logical size 960×540, `TILE = 48`. World coordinates: the player body `G.p` has `x` = centre, `y` = feet; screen = world − `G.cam`.
 - Levels are text tile maps in `js/levels.js` (legend at the top of the file). Keep every jump the main path needs within a standing jump (4 tiles up, 3 tiles across) or offer a bridge/step; running jumps (5 up, 7 across) are for shortcuts and extra amber.
 - All tuning numbers live in `PHYS`, `REX`, `CAM` (`js/play.js`) and the touch layout in `PAD`/`JUMP_BTN` (`js/input.js`). Change them there, never inline; `tests/physics.spec.js` pins the jump heights and speeds.
-- Input goes through `pollInput()` only (keyboard, gamepad, touch merged). Touch has no run button: holding a direction for `RUN_HOLD` s runs.
-- Never use `Math.random()` for level content; effects may use it.
+- Input goes through `pollInput()` only (keyboard, gamepad, touch merged). Touch has no run button: holding a direction for `RUN_HOLD` s runs. Fire = a press of the run button (keyboard/gamepad) or the flame button (touch, only shown with the Chili-Schote). Fabio's roar has its own button (touch: `ROAR_BTN`, his face, bottom centre) and must stay usable by a 4-year-old: big, no timing needed, never required to finish a level.
+- Never put a flying enemy over a jump the main path needs, and leave roar cooldown time (`ROAR.cd`) between enemies that a player would roar at.
+- Never use `Math.random()` for level content or enemy behaviour (use `hash()`); effects may use it.
+- A new enemy kind needs: an entry in `ENEMY` and `ENEMY_CHARS` (`js/enemies.js`, `js/world.js`), its movement in `updateEnemies` (walkers turn at ledges and walls via `groundAhead`/`wallAhead`), a drawing in `drawEnemies`, a bot rule in `tests/levels.spec.js` if jumping over it is not enough, and the character in the map check there.
+- Blocks Rex should bump sit 3 rows above the ground he stands on (2 free rows fit Rex small and big). Never put a block over a jump the main path needs: the head bump ends the jump.
+- Bodies can be wider than a tile (Rex is 60/66 px): collision code must check every column/row a body spans.
+- Health: `G.hearts` of `G.maxH`, never a hard-coded count. Falling into a pit costs no heart; running out of hearts respawns at the checkpoint with full hearts (no game over).
 
 ## Testing pitfalls
 - `tests/levels.spec.js` has a bot that must finish every level without falling. If you add a level, raise `count` there. If it fails with `done:false`, print `x` (tile column) and look at the map there.

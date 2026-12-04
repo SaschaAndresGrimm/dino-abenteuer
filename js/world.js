@@ -3,14 +3,16 @@
 // =====================================================================
 // Tile world
 // =====================================================================
-const SOLID = { '#': 1, 'S': 1 };
+const SOLID = { '#': 1, 'S': 1, 'A': 1, 'E': 1, 'F': 1, 'B': 1, 'U': 1, 'I': 1 };
 const ONEWAY = { '=': 1 };
+const BLOCKS = { 'A': 1, 'E': 1, 'F': 1, 'B': 1, 'U': 1, 'I': 1 }; // blocks react to a bump from below (see hitBlock)
 const DECOR = { b: 'bush', f: 'fern', t: 'tree' };
+const ENEMY_CHARS = { w: 'weta', r: 'raptor', v: 'ptero' };
 
-// Turns LEVELS[i] into L: the tile grid (entities removed) and lists of amber, decoration, checkpoints, start and goal.
+// Turns LEVELS[i] into L: the tile grid (entities removed) and lists of amber, enemies, items, decoration, checkpoints, start and goal.
 function parseLevel(def) {
   const rows = def.map, h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const L = { def, w, h, pw: w * TILE, ph: h * TILE, grid: [], amber: [], decor: [], cps: [], start: { x: 2 * TILE, y: (h - 3) * TILE }, goal: null };
+  const L = { def, w, h, pw: w * TILE, ph: h * TILE, grid: [], amber: [], decor: [], cps: [], enemies: [], items: [], bumps: [], start: { x: 2 * TILE, y: (h - 3) * TILE }, goal: null };
   for (let ty = 0; ty < h; ty++) {
     const row = [];
     for (let tx = 0; tx < w; tx++) {
@@ -21,10 +23,14 @@ function parseLevel(def) {
       else if (c === 'P') L.start = { x: cx, y: by };
       else if (c === 'C') L.cps.push({ x: cx, y: by, on: false });
       else if (c === 'G') L.goal = { x: cx, y: by };
+      else if (c === 'h') L.items.push(newItem('heart', cx, ty * TILE + TILE / 2, { float: true }));
+      else if (ENEMY_CHARS[c]) L.enemies.push(newEnemy(ENEMY_CHARS[c], cx, by, L.enemies.length));
       else if (DECOR[c]) L.decor.push({ kind: DECOR[c], x: cx, y: by, seed: tx * 13 + ty });
     }
     L.grid.push(row);
   }
+  const n = ch => rows.join('').split(ch).length - 1;
+  L.amberTotal = L.amber.length + n('A') + n('I') + TREE_AMBER * L.decor.filter(d => d.kind === 'tree').length; // loose amber, amber blocks, amber frozen in ice, amber a roar shakes out of trees
   return L;
 }
 // The level is walled at its left and right edges; above and below it is open (falling out = pit).
@@ -65,13 +71,17 @@ function moveBody(L, b, dt, dropThrough = false) {
   } else {
     top = b.y - b.h;
     const ty = Math.floor(top / TILE);
-    const hitL = isSolid(L, c0, ty), hitR = c1 !== c0 && isSolid(L, c1, ty);
-    if (hitL || hitR) {
-      // corner forgiveness: only one side clips, and only a little, so push sideways instead of bonking
+    // a body can be wider than a tile, so check every column the head spans
+    const hits = []; for (let tx = c0; tx <= c1; tx++) if (isSolid(L, tx, ty)) hits.push(tx);
+    if (hits.length) {
+      // corner forgiveness: only an outer column clips, and only a little, so push sideways instead of bonking
       const overL = (c0 + 1) * TILE - left, overR = right - c1 * TILE;
-      if (hitL && !hitR && overL < CORNER_NUDGE && !isSolid(L, c0 + 1, ty)) b.x += overL + 0.1;
-      else if (hitR && !hitL && overR < CORNER_NUDGE && !isSolid(L, c1 - 1, ty)) b.x -= overR + 0.1;
-      else { b.y = (ty + 1) * TILE + b.h; b.vy = 0; res.head = true; res.headTx = hitL ? c0 : c1; res.headTy = ty; }
+      if (hits.length === 1 && hits[0] === c0 && c1 > c0 && overL < CORNER_NUDGE) b.x += overL + 0.1;
+      else if (hits.length === 1 && hits[0] === c1 && c1 > c0 && overR < CORNER_NUDGE) b.x -= overR + 0.1;
+      else {
+        b.y = (ty + 1) * TILE + b.h; b.vy = 0; res.head = true; res.headTy = ty;
+        res.headTx = hits.reduce((best, tx) => Math.abs((tx + 0.5) * TILE - b.x) < Math.abs((best + 0.5) * TILE - b.x) ? tx : best); // the block under the middle of the head
+      }
     }
   }
   return res;
