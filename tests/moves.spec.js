@@ -173,7 +173,7 @@ test('every sign hint fits in three lines for every device', async ({ page }) =>
   const bad = await page.evaluate(() => {
     const out = [];
     for (const lv of __game.LEVELS) for (const t of [...(lv.signs || []), ...(lv.areas || []).flatMap(a => a.signs || [])])
-      for (const k of ['keys', 'pad', 'touch']) if (wrapLines(btnText(fmt(t), k), 410, 22).length > 3) out.push(k + ': ' + t);
+      for (const k of ['keys', 'pad', 'touch']) if (!signLines(t, k).fits) out.push(k + ': ' + t); // fitted result: fonts differ between machines
     return out;
   });
   expect(bad).toEqual([]);

@@ -311,9 +311,18 @@ function drawSigns(L, cam) {
     ell(x, y + 1, 14, 3.5, 0, 'rgba(0,0,0,.22)');
   }
 }
+// A sign text with this device's button names, wrapped to at most 3 lines; the font shrinks when a wider font
+// (other machines, CI) needs more room
+const SIGN_FS = 22, SIGN_FS_MIN = 17;
+function signLines(text, kind = lastKind) {
+  const s = btnText(fmt(text), kind);
+  let fs = SIGN_FS, lines = wrapLines(s, 410, fs);
+  while (lines.length > 3 && fs > SIGN_FS_MIN) lines = wrapLines(s, 410, --fs);
+  return { fs, lines: lines.slice(0, 3), fits: lines.length <= 3 };
+}
 function drawSignHint() {
   const sg = G.sign; if (!sg || G.done || G.menu || G.fallT > 0 || G.warp) return;
-  const fs = 22, lines = wrapLines(btnText(fmt(sg.text)), 410, fs).slice(0, 3), lh = 28, bw = 460, bh = 30 + lines.length * lh, x = W / 2 - bw / 2, y = H - 14 - bh;
+  const { fs, lines } = signLines(sg.text), lh = Math.round(fs * 1.27), bw = 460, bh = 30 + lines.length * lh, x = W / 2 - bw / 2, y = H - 14 - bh;
   woodFrame(x, y, bw, bh, 18);
   lines.forEach((l, i) => txt(l, W / 2, y + 15 + lh / 2 + i * lh + 1, fs, '#3b2410'));
 }

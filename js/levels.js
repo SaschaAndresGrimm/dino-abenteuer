@@ -20,14 +20,14 @@ const LEVELS = [
     // double jump; ducking, the Stampfer, fire, the roar, gliding, dropping through bridges and the cave are side rewards.
     name: 'Übungs-Pfad', theme: 'jungle',
     signs: [
-      'Hallo! Drück {move} zum Laufen und {jump} zum Springen. Oben rechts ist das Menü.',
+      'Hallo! Drück {move} zum Laufen und {jump} zum Springen. Menü: oben rechts.',
       'Halte {run} gedrückt und spring: so kommst du viel weiter!',
       'Spring von unten an die Blöcke! Und hüpf den Wētās auf den Kopf.',
       'Hohe Wand! Drück {jump} in der Luft nochmal: Doppelsprung!',
       'Halte {down}: Rex duckt sich und kriecht durch den Tunnel.',
       'Spring hoch und drück {down}: Stampfer! Er zerbricht helle Steine.',
       'Hol die Chili aus dem Block und drück {run}: Feuer! Feuer schmilzt Eis.',
-      'Drück {roar}: {fabio} brüllt! Bäume lassen Bernstein fallen, Gegner werden schwindlig.',
+      'Drück {roar}: {fabio} brüllt! Das schüttelt Bäume und macht Gegner schwindlig.',
       'Nimm die Feder! Halte {jump} beim Fallen gedrückt: Rex gleitet.',
       'Auf der Brücke: halte {down} und drück {jump}. Rex fällt durch!',
       'Stell dich auf den Baumstumpf und drück {down}: ab in die Höhle!',
