@@ -88,6 +88,58 @@ function drawLookFx(fx, cam) {
 }
 
 // =====================================================================
+// Foreground: leaves and fern fronds in front of everything, scrolling faster than the ground (depth)
+// =====================================================================
+const FG = { speed: 1.35, alpha: 0.92, top: 62, bottom: 46 }; // parallax factor of the layer, opacity, how far the leaves hang from the top / stand up from the bottom
+let fgCache = null;
+function paintForeground(look) {
+  const k = bgScale(), c = document.createElement('canvas'); c.width = Math.ceil(LP * k); c.height = Math.ceil(H * k);
+  const g = c.getContext('2d'); g.scale(k, k); const old = ctx; ctx = g;
+  try {
+    const [c0, c1] = (look.plant || LOOKS.default.plant).leaf, dark = shade(c0, 0.55), mid = shade(c0, 0.8);
+    for (let i = 0; i < 16; i++) { // leaf clusters hanging from the top edge
+      const x = (i + hash(i * 3.3 + 1) * 0.8) / 16 * LP, len = 24 + hash(i * 2.1) * FG.top;
+      for (const dx of [0, LP, -LP]) for (let j = 0; j < 4; j++) {
+        const a = Math.PI / 2 + (j - 1.5) * 0.5 + (hash(i + j * 7) - 0.5) * 0.3, l = len * (0.7 + hash(i * 5 + j) * 0.5);
+        ctx.save(); ctx.translate(x + dx, -6); ctx.rotate(a - Math.PI / 2); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(14, l * 0.45, 0, l); ctx.quadraticCurveTo(-14, l * 0.45, 0, 0);
+        ctx.fillStyle = j % 2 ? dark : mid; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(15,25,10,.7)'; ctx.stroke(); ctx.restore();
+      }
+    }
+    for (let i = 0; i < 12; i++) { // ferns standing up from the bottom edge
+      const x = (i + hash(i * 6.1 + 4) * 0.8) / 12 * LP, big = 0.7 + hash(i * 2.7) * 0.6;
+      for (const dx of [0, LP, -LP]) for (let j = 0; j < 5; j++) {
+        const a = -Math.PI / 2 + (j - 2) * 0.5, l = (FG.bottom + 10) * big * (j % 2 ? 0.85 : 1);
+        ctx.save(); ctx.translate(x + dx, H + 6); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(l * 0.5, -10, l, 4); ctx.quadraticCurveTo(l * 0.5, 5, 0, 0);
+        ctx.fillStyle = j % 2 ? dark : shade(c1, 0.7); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(15,25,10,.7)'; ctx.stroke(); ctx.restore();
+      }
+    }
+  } finally { ctx = old; }
+  return { k, id: look.id, c };
+}
+function drawForeground(cam) {
+  if (G.L.theme === 'cave' || G.def.id === 'w1-f' || G.L.theme === 'fort') return;
+  const look = lookFor(G.def);
+  if (!fgCache || fgCache.k !== bgScale() || fgCache.id !== look.id) fgCache = paintForeground(look);
+  const ox = -((cam.x * FG.speed) % LP); ctx.save(); ctx.globalAlpha = FG.alpha;
+  for (let x = ox; x < W; x += LP) ctx.drawImage(fgCache.c, x, 0, LP, H);
+  ctx.restore();
+}
+// Walk-behind bushes (z): drawn in front of Rex, they fade while he stands in them, so a secret can hide there
+function drawFgBushes(L, cam) {
+  const pl = lookFor(G.def).plant;
+  for (const b of L.fgs) {
+    const x = b.x - cam.x, y = b.y - cam.y; if (x < -120 || x > W + 120) continue;
+    const near = clamp(1 - Math.abs(G.p.x - b.x) / 70, 0, 1) * (Math.abs(G.p.y - b.y) < 80 ? 1 : 0);
+    ctx.save(); ctx.globalAlpha = 1 - 0.7 * near; ctx.lineJoin = 'round';
+    const blobs = [[-34, -16, 24], [-8, -32, 30], [26, -22, 26], [48, -10, 20], [10, -10, 22], [-22, -4, 18]];
+    for (const [dx, dy, r] of blobs) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r + 2.5, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
+    for (const [dx, dy, r] of blobs) circle(x + dx, y + dy, r, shade(pl.bush[0], 0.85));
+    for (const [dx, dy, r] of blobs) circle(x + dx - r * 0.25, y + dy - r * 0.3, r * 0.55, pl.bush[1]);
+    ctx.restore();
+  }
+}
+
+// =====================================================================
 // The looks
 // =====================================================================
 const JUNGLE_GROUND = { dirt: ['#a8703c', '#94602f', '#7f5027', '#6c4321'], grass: ['#8fe068', '#4fb33f', '#2f8a2c'], blade: '#5fc048' };

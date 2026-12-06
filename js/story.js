@@ -31,6 +31,10 @@ const STORY = {
     { who: 'goetti', text: 'Die Weka-Wiese. Wekas klauen Bernstein, aber sie sind ganz harmlos.' },
     { who: 'fabio', text: 'Ich hol mir alles zurück!' },
   ],
+  'pre:bonus1': [
+    { who: 'kiwi', text: 'Ihr habt den Geheimausgang gefunden! Das ist die Glühwurm-Grotte.' },
+    { who: 'fabio', text: 'Hier liegt ja überall Bernstein! Und Hänge zum Rutschen!' },
+  ],
   'pre:w1-f': [
     { who: 'goetti', text: 'Das ist die Farn-Festung. Dort wartet Frost-Raptor Zack mit dem Glutstein.' },
     { who: 'goetti', text: 'Springt auf seinen Kopf, wenn er benommen ist!' },

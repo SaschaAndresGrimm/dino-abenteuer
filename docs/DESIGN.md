@@ -19,9 +19,12 @@ Static terrain only asks "can you reach it?". Moving and reacting terrain asks "
 - Two simple enemies in the right spots beat one tough enemy on flat ground.
 - The best enemies become tools: a snowball that knocks out a raptor, a stomp that bounces you to a high ledge.
 
+Shape counts as much as content: hills and slopes make the ground a place (rolling downhill is a reward, a slope slide is a shortcut), a foreground layer puts leaves in front of Rex, and a second route over the top (amber trail, bounce fern, running jump) gives good players something to find. Critters change the rules: a snail shell is a weapon, a hedgehog cannot be stomped, a snapping fern is timed.
+
 ## 4. An easy main path, hard and hidden extras
 - A child reaches the goal. The **extras** are for mastery and curiosity.
 - **3 Glutfunken per level:** one visible but tricky, one that needs skill, one hidden. Saved per level, shown on the map, so a level is worth playing again.
+- A **secret exit** (`R`) hides on the high route of one level and opens a bonus plate on the map; the goal bar pays a few bonus amber for a well-timed finish.
 - Secrets: hidden blocks, walls you can walk through, a stump to a side area, a route over the top. A secret should be hinted (a coin trail, a crack, a sound), never pure luck.
 
 ## 5. Reward playing well
@@ -29,7 +32,7 @@ Speed and skill pay: a running jump that reaches a shortcut, stomp chains that p
 
 ## 6. Rhythm and set pieces
 - Tension, then rest: a hard stretch is followed by a calm one, often with a checkpoint.
-- Every world has "wow" moments: a chase, a collapse, a climb while water rises.
+- Every world has "wow" moments: a chase, a collapse (the ground crumbles behind Rex), a climb while water rises.
 - Every level should look and sound a bit different from its neighbours.
 
 ## 7. Feel

@@ -10,7 +10,9 @@ const FALLP = { shake: 0.45, grav: 1500, back: 4 };     // falling branch: shake
 const SPRING = { v: 900, held: 1060, pound: 1180, w: 46, h: 24 }; // bounce fern: take-off speed, with jump held, from a Stampfer
 const CANNON = { every: 3.2, reach: 1100, speed: 190 }; // snowball cannon: shot interval, only while Rex is this close, ball speed
 const CHASE = { r: 118, speed: 305, lead: 560 };        // giant snowball: radius, px/s (Rex runs 380, walks 230), starts this far behind Rex
+const COLLAPSE = { speed: 6.5, lead: 3, shake: 0.4 }; // crumbling ground: wave speed in tiles/s (Rex runs 7.9, walks 4.8), tiles the wave starts behind Rex, s a column shakes before it falls
 const RISE = { speed: 46, grace: 1.6, under: 3.5 };      // icy water: px/s, s before it moves, tiles below the checkpoint after a respawn
+const SLOPES = { rollDown: 1.8, rollUp: 0.6 };          // snowball speed factor down and up a slope
 const SPARKS = 3;                                       // Glutfunken per level
 
 // =====================================================================
@@ -144,7 +146,8 @@ function updateCannons(dt) {
   }
 }
 function updateSnowball(e, L, dt) { // called from updateEnemies; returns true when the ball burst
-  e.vx = e.dir * ENEMY.snowball.speed; e.spin = (e.spin || 0) + e.vx * dt / 20;
+  e.vx = e.dir * ENEMY.snowball.speed * (e.slope * e.dir < 0 ? SLOPES.rollDown : e.slope * e.dir > 0 ? SLOPES.rollUp : 1); // faster downhill, slower uphill
+  e.spin = (e.spin || 0) + e.vx * dt / 20;
   e.vy = Math.min(e.vy + ENEMY.snowball.grav * dt, 900);
   const hit = moveBody(L, e, dt); e.onGround = hit.ground;
   if (hit.wall) { burstSnow(e); return true; }
@@ -167,6 +170,7 @@ function newSetPieces(def) {
   return {
     chase: def.chase ? { from: def.chase.from * TILE, to: def.chase.to * TILE, on: false, done: false, x: 0, y: 0, spin: 0 } : null,
     rise: def.rise ? { from: def.rise.from * TILE, top: def.rise.top * TILE, on: false, y: 0, wait: 0, y0: null } : null,
+    collapse: def.collapse ? { from: def.collapse.from, to: def.collapse.to, on: false, front: 0, cols: new Map(), saved: [] } : null, // columns (tiles)
   };
 }
 function groundTop(L, x, yFrom) { let ty = Math.max(0, Math.floor(yFrom / TILE)); while (ty < L.h && !isSolid(L, Math.floor(x / TILE), ty) && !isOneWay(L, Math.floor(x / TILE), ty)) ty++; return ty * TILE; }
@@ -186,6 +190,19 @@ function updateSetPieces(dt) {
       if (c.x > c.to) { c.done = true; c.on = false; SFX.crash(); G.shake = 0.6; burst(c.x, c.y - CHASE.r, 40, ['#fff', '#e8f6ff', '#bfe6ff'], 420, 700, 9, 1.2); toast('Geschafft!', '#9fe3a0'); }
     }
   }
+  const k = sp.collapse;
+  if (k) {
+    if (!k.on && p.x > k.from * TILE && p.x < (k.to + 1) * TILE && G.fallT <= 0 && !G.done) { k.on = true; k.front = p.x / TILE - COLLAPSE.lead; SFX.rumble(); toast('Der Boden bricht ein!', '#ffd9a0'); }
+    if (k.on) {
+      k.front += COLLAPSE.speed * dt; G.shake = Math.max(G.shake, 0.1);
+      for (let tx = k.from; tx <= k.to; tx++) if (tx <= k.front && !k.cols.has(tx)) k.cols.set(tx, COLLAPSE.shake);
+      for (const [tx, t] of k.cols) {
+        if (t === -1) continue;
+        if (t - dt > 0) { k.cols.set(tx, t - dt); if (Math.random() < 0.3) burst(tx * TILE + 24, groundTop(L, tx * TILE + 24, 0), 1, ['#cdb68c', '#a8703c'], 80, 200, 5, 0.4); continue; }
+        k.cols.set(tx, -1); crumbleColumn(L, k, tx);
+      }
+    }
+  }
   const r = sp.rise;
   if (r) {
     if (r.y0 === null) r.y0 = r.y = L.ph + 20;
@@ -196,8 +213,22 @@ function updateSetPieces(dt) {
     }
   }
 }
+function crumbleColumn(L, k, tx) { // the whole column of ground falls away (the tiles are kept so a respawn can put them back)
+  SFX.crumble(); let first = true;
+  for (let ty = 0; ty < L.h; ty++) {
+    if (L.grid[ty][tx] !== '#') continue;
+    k.saved.push({ tx, ty, c: '#' }); L.grid[ty][tx] = ' ';
+    for (let i = 0; i < 2; i++) parts.push({ x: tx * TILE + 12 + i * 24, y: ty * TILE + 24, vx: (i ? 1 : -1) * 40, vy: -60 - Math.random() * 120, g: 1800, s: 12, life: 1.2, max: 1.2, c: first ? '#6cc34f' : i ? '#a8703c' : '#8a5a2e' });
+    first = false;
+  }
+}
+function collapseShake(tx) { // the horizontal wobble of a column that is about to fall (drawTiles)
+  const k = G.set && G.set.collapse; if (!k || !k.on) return 0;
+  const t = k.cols.get(tx); return t > 0 ? Math.sin(T * 70 + tx) * 2.6 * (1 - t / COLLAPSE.shake * 0.4) : 0;
+}
 function resetSetPieces() { // after a respawn: the chase starts again when Rex passes `from`; the water drops below the checkpoint
   const sp = G.set; if (!sp) return;
+  if (sp.collapse) { for (const q of sp.collapse.saved) G.level.areas[0].grid[q.ty][q.tx] = q.c; Object.assign(sp.collapse, { on: false, front: 0, saved: [], cols: new Map() }); }
   if (sp.chase && !sp.chase.done) { sp.chase.on = false; if (G.cp.x > sp.chase.from) sp.chase.from = G.cp.x + TILE; }
   if (sp.rise && sp.rise.on) { sp.rise.y = Math.max(sp.rise.y, Math.min(sp.rise.y0, G.cp.y + RISE.under * TILE)); sp.rise.wait = RISE.grace + 0.6; }
 }

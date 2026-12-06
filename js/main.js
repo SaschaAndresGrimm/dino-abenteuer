@@ -61,5 +61,5 @@ window.__game = {
   restartSave(o) { save = buildSave(o || null); initMap(); },
   tile(tx, ty) { return tileAt(G.L, tx, ty); },
   solid(x, y) { return isSolid(G.L, Math.floor(x / TILE), Math.floor(y / TILE)); },
-  standable(x, y) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return isSolid(G.L, tx, ty) || isOneWay(G.L, tx, ty); },
+  standable(x, y) { const tx = Math.floor(x / TILE), ty = Math.floor(y / TILE); return isSolid(G.L, tx, ty) || isOneWay(G.L, tx, ty) || isSlope(G.L, tx, ty) || isSlope(G.L, tx, ty + 1); },
 };

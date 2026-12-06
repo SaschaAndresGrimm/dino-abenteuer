@@ -11,12 +11,24 @@ const MAP_NODES = [
   { id: 'w1-3', x: 560, y: 352, c: [470, 280], short: '3' },
   { id: 'w1-4', x: 690, y: 262, c: [660, 360], short: '4' },
   { id: 'w1-f', x: 836, y: 196, c: [780, 270], kind: 'fort', short: 'Festung' },
+  // side plates: they hang off a main plate (branch = its id) and open when the secret exit of that level was found (save.secret)
+  { id: 'bonus1', x: 318, y: 232, c: [340, 270], kind: 'bonus', short: '★', branch: 'w1-2' },
 ];
+const MAIN_N = MAP_NODES.filter(n => !n.branch).length; // the main path comes first in the list
 const MAP_WALK = 1.6; // nodes per second
 let mapS = { at: 0, walk: null, title: true, prevX: 0, prevJump: true, go: false, unlock: -1, unlockT: 0, thaw: null };
 
 function levelIndex(id) { return LEVELS.findIndex(l => l.id === id); }
-function nodeOpen(i) { return i <= 1 || !!save.done[MAP_NODES[i - 1].id]; }
+function nodeOpen(i) { const n = MAP_NODES[i]; if (n.branch) return !!save.secret[n.branch]; return i <= 1 || !!save.done[MAP_NODES[i - 1].id]; }
+const branchParent = i => MAP_NODES.findIndex(n => n.id === MAP_NODES[i].branch); // index of the main plate a side plate hangs off
+// the plate to walk to next on the way to `target` (the main path is a line; a side plate is reached from its parent)
+function nextToward(from, target) {
+  if (from === target) return from;
+  const side = i => MAP_NODES[i].branch ? branchParent(i) : -1;
+  if (side(from) >= 0) return side(from);                    // on a side plate: back to its parent first
+  if (side(target) >= 0) return from === side(target) ? target : from + Math.sign(side(target) - from);
+  return from + Math.sign(target - from);
+}
 const amberTotals = {};
 function levelStats(id) { if (!(id in amberTotals)) { const lv = parseLevel(LEVELS[levelIndex(id)]); amberTotals[id] = { amber: lv.amberTotal, sparks: lv.sparkTotal }; } return amberTotals[id]; }
 const levelAmberTotal = id => levelStats(id).amber, levelSparkTotal = id => levelStats(id).sparks;
@@ -32,7 +44,8 @@ function goMap() {
   scene = 'map'; menu = null; toasts = []; parts = [];
   mapS.title = false; mapS.walk = null; mapS.go = false; mapS.prevJump = true;
   if (i >= 0) mapS.at = i;
-  if (won && i >= 0 && i + 1 < MAP_NODES.length && nodeOpen(i + 1)) { mapS.unlock = i + 1; mapS.unlockT = 0; SFX.sprout(); }
+  if (won && i >= 0 && i + 1 < MAIN_N && nodeOpen(i + 1)) { mapS.unlock = i + 1; mapS.unlockT = 0; SFX.sprout(); }
+  if (G && G.secretExit && G.firstSecret) { const b = MAP_NODES.findIndex(n => n.branch === G.def.id); if (b >= 0) { mapS.unlock = b; mapS.unlockT = 0; SFX.sprout(); toast('Ein Geheimpfad!', '#d9b8ff'); } }
   storeAt();
   storyBeat();
 }
@@ -69,17 +82,22 @@ function pathPoint(a, t) {
   const p = MAP_NODES[a], q = MAP_NODES[a + 1], c = q.c || [(p.x + q.x) / 2, (p.y + q.y) / 2], u = 1 - t;
   return { x: u * u * p.x + 2 * u * t * c[0] + t * t * q.x, y: u * u * p.y + 2 * u * t * c[1] + t * t * q.y };
 }
+function branchPoint(b, t) { const n = MAP_NODES[b], p = MAP_NODES[branchParent(b)], c = n.c, u = 1 - t; return { x: u * u * p.x + 2 * u * t * c[0] + t * t * n.x, y: u * u * p.y + 2 * u * t * c[1] + t * t * n.y }; } // parent -> side plate
 function rexMapPos() {
   const w = mapS.walk; if (!w) return { x: MAP_NODES[mapS.at].x, y: MAP_NODES[mapS.at].y, face: 1 };
+  const side = Math.max(w.from, w.to) >= MAIN_N ? Math.max(w.from, w.to) : -1;
+  if (side >= 0) { const t = w.to === side ? w.t : 1 - w.t, pt = branchPoint(side, t); return { x: pt.x, y: pt.y, face: Math.sign(MAP_NODES[w.to].x - MAP_NODES[w.from].x) || 1 }; }
   const a = Math.min(w.from, w.to), t = w.from < w.to ? w.t : 1 - w.t, pt = pathPoint(a, t);
   return { x: pt.x, y: pt.y, face: w.to > w.from ? 1 : -1 };
 }
 // start walking one plate towards target (when it is open)
-function mapStep(dir) {
-  const to = mapS.at + dir;
-  if (to < 0 || to >= MAP_NODES.length || !nodeOpen(to)) return false;
+function mapStep(dir) { // left / right along the main path (from a side plate: back to its parent)
+  const to = MAP_NODES[mapS.at].branch ? branchParent(mapS.at) : mapS.at + dir;
+  if (to < 0 || to >= MAIN_N || !nodeOpen(to)) return false;
   mapS.walk = { from: mapS.at, to, t: 0 }; return true;
 }
+function mapGoTo(to) { if (to === mapS.at || !nodeOpen(to)) return false; mapS.walk = { from: mapS.at, to, t: 0 }; return true; }
+function sidePlateOf(i) { return MAP_NODES.findIndex(n => n.branch === MAP_NODES[i].id && nodeOpen(MAP_NODES.indexOf(n))); } // an open side plate hanging off plate i, or -1
 function enterNode(i) {
   const li = levelIndex(MAP_NODES[i].id); if (li < 0) return;
   SFX.click(); startLevel(li); levelCard(MAP_NODES[i].id);
@@ -100,16 +118,20 @@ function stepMap(dt, raw) {
   if (mapS.thaw) { stepThaw(dt); return; }
   if (menu) { if (raw.pause) closeMenu(); else stepMenu(raw); return; }
   if (raw.pause && !mapS.title) { openMenu(); return; }
-  if (mapS.unlock >= 0) { mapS.unlockT += dt; if (mapS.unlockT > 0.7 && !mapS.walk && mapS.at === mapS.unlock - 1) { mapS.target = mapS.unlock; } if (mapS.unlockT > 1.6) mapS.unlock = -1; }
+  if (mapS.unlock >= 0) { mapS.unlockT += dt; if (mapS.unlockT > 0.7 && !mapS.walk && mapS.unlock < MAIN_N && mapS.at === mapS.unlock - 1) { mapS.target = mapS.unlock; } if (mapS.unlockT > 1.6) mapS.unlock = -1; }
   if (mapS.title) { if (jumpEdge) mapConfirm(); mapS.prevX = raw.x; return; }
   const w = mapS.walk;
   if (w) {
     w.t += dt * MAP_WALK;
     if (w.t >= 1) { mapS.at = w.to; mapS.walk = null; storeAt(); if (mapS.go && mapS.target === mapS.at) { mapS.go = false; mapS.target = null; enterNode(mapS.at); return; } }
   }
-  if (!mapS.walk && mapS.target != null && mapS.target !== mapS.at) { if (!mapStep(Math.sign(mapS.target - mapS.at))) { mapS.target = null; mapS.go = false; } }
+  if (!mapS.walk && mapS.target != null && mapS.target !== mapS.at) { if (!mapGoTo(nextToward(mapS.at, mapS.target))) { mapS.target = null; mapS.go = false; } }
   else if (!mapS.walk && mapS.target === mapS.at) { mapS.target = null; mapS.go = false; }
-  if (!mapS.walk && raw.x && raw.x !== mapS.prevX) { mapS.target = null; mapS.go = false; mapStep(raw.x); }
+  const downEdge = raw.down && !mapS.prevDown; mapS.prevDown = !!raw.down;
+  if (!mapS.walk && downEdge) { // down: onto the secret side plate of this plate, or back from it
+    const b = sidePlateOf(mapS.at); mapS.target = null; mapS.go = false;
+    if (MAP_NODES[mapS.at].branch) mapGoTo(branchParent(mapS.at)); else if (b >= 0) mapGoTo(b);
+  } else if (!mapS.walk && raw.x && raw.x !== mapS.prevX) { mapS.target = null; mapS.go = false; mapStep(raw.x); }
   else if (!mapS.walk && raw.x && mapS.holdT > 0.35) { mapStep(raw.x); mapS.holdT = 0; } // holding the direction keeps walking
   mapS.holdT = raw.x ? (mapS.holdT || 0) + dt : 0;
   mapS.prevX = raw.x;
@@ -140,7 +162,7 @@ function paintMapArt(g, warm) { // the island, painted once per look: sea, beach
   for (let i = 0; i < 140; i++) {
     const x = 90 + hash(i * 5.1) * 780, y = 120 + hash(i * 8.9) * 340, r = 14 + hash(i * 2.7) * 12;
     if (MAP_NODES.some(n => Math.hypot(n.x - x, n.y - y) < 60) || (x > 690 && y < 150)) continue;
-    let near = false; for (let a = 0; a < MAP_NODES.length - 1 && !near; a++) for (let t = 0; t <= 1; t += 0.1) { const pt = pathPoint(a, t); if (Math.hypot(pt.x - x, pt.y - y) < 36) { near = true; break; } }
+    let near = false; for (let a = 0; a < MAIN_N - 1 && !near; a++) for (let t = 0; t <= 1; t += 0.1) { const pt = pathPoint(a, t); if (Math.hypot(pt.x - x, pt.y - y) < 36) { near = true; break; } }
     if (near) continue;
     g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x + 4, y + r * 0.7, r, r * 0.4, 0, 0, 7); g.fill();
     const c = ['#2f7a3e', '#3a8c46', '#46a050'][i % 3];
@@ -168,7 +190,11 @@ function drawMap() {
     ctx.lineWidth = 8; ctx.strokeStyle = `rgba(255,214,120,${0.7 * (1 - wave)})`; ctx.beginPath(); ctx.arc(THAW.to[0], THAW.to[1], r, 0, Math.PI * 2); ctx.stroke();
   }
   // the path: solid between open plates, faint dots towards locked ones
-  for (let a = 0; a < MAP_NODES.length - 1; a++) {
+  for (let b = MAIN_N; b < MAP_NODES.length; b++) if (nodeOpen(b)) { // side paths
+    const fresh = mapS.unlock === b ? clamp(mapS.unlockT / 0.7, 0, 1) : 1;
+    for (let t = 0.1; t < 0.95; t += 0.1) if (t <= fresh) { const pt = branchPoint(b, t); circle(pt.x, pt.y + 2, 5, 'rgba(0,0,0,.25)'); circle(pt.x, pt.y, 5, '#e6d2ff'); }
+  }
+  for (let a = 0; a < MAIN_N - 1; a++) {
     const open = nodeOpen(a + 1), fresh = mapS.unlock === a + 1 ? clamp(mapS.unlockT / 0.7, 0, 1) : 1;
     for (let t = 0.06; t < 0.95; t += 0.08) {
       const pt = pathPoint(a, t), on = open && t <= fresh;
@@ -214,10 +240,15 @@ function drawFeuerherz() {
 }
 function drawMapNode(n, i) {
   const open = nodeOpen(i), done = !!save.done[n.id], here = i === mapS.at && !mapS.walk;
+  if (n.branch && !open) return; // a secret plate stays hidden until its exit was found
   const pop = mapS.unlock === i ? 1 + 0.35 * Math.max(0, Math.sin(clamp(mapS.unlockT / 0.8, 0, 1) * Math.PI)) : 1;
   ctx.save(); ctx.translate(n.x, n.y); ctx.scale(pop, pop);
   if (here) glow(0, 0, 60, '255,230,140', 0.45 + 0.15 * Math.sin(T * 4));
   if (n.kind === 'fort') drawMapFort(open, done);
+  else if (n.kind === 'bonus') { // a violet star plate
+    ell(0, 6, 30, 12, 0, 'rgba(0,0,0,.3)'); ell(0, 0, 30, 16, 0, INK); ell(0, -2, 27, 13, 0, done ? '#c9f0c0' : '#d8c4ff');
+    drawStar(0, -3, 13, '#ffe08a'); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+  }
   else if (n.kind === 'sign') {
     ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -34); ctx.stroke(); ctx.strokeStyle = '#9a6a3a'; ctx.lineWidth = 5; ctx.stroke();
     rr(-24, -58, 48, 32, 7); ctx.fillStyle = vgrad(-58, -26, '#e8b070', '#b97a3c'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
@@ -255,6 +286,10 @@ function drawMapInfo() {
   const total = levelAmberTotal(n.id), line = done ? `Bernstein: ${save.best[n.id] || 0} / ${total}` : n.kind === 'fort' ? 'Hier wartet Frost-Raptor Zack!' : 'Neu!';
   const go = lastKind === 'touch' ? 'Tippen' : BTN_SHORT[lastKind].jump;
   fitTxt(`${line} · ${go}: Los!`, W / 2, y + 56, bw - 40, 19, '#7a4a20', 'center', 'normal'); // fonts differ between machines: shrink to fit
+  if (sidePlateOf(mapS.at) >= 0 && lastKind !== 'touch') { // the secret path
+    ctx.fillStyle = 'rgba(40,20,70,.75)'; rr(W / 2 - 130, y - 40, 260, 28, 14); ctx.fill();
+    fitTxt(`${btnText('{down}', lastKind, BTN_NAMES)}: Geheimpfad`, W / 2, y - 20, 236, 18, '#fff3c0', 'center');
+  }
 }
 function drawTitle() {
   panel(250, 90, 460, 370);

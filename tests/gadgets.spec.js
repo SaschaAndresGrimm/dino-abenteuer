@@ -144,3 +144,26 @@ test("the arena bridges appear with Zack's second phase", async ({ page }) => {
   expect(r.hp).toBe(2);
   expect(r.after).toBe('='.repeat(r.n));
 });
+
+test('crumbling ground: a wave of falling columns follows Rex, a runner escapes, a respawn puts the ground back', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const row = n => '#'.repeat(n);
+    __game.start({ name: 'Test', map: ['', '', ' P' + ' '.repeat(40), row(60), row(60)].map((x, i) => i === 3 || i === 4 ? row(60) : x), collapse: { from: 10, to: 30 } });
+    const g = __game.G, T = 48; let fell = false;
+    // runner
+    g.p.x = 8 * T; g.p.y = 3 * T;
+    __game.input({ x: 1, run: true }); for (let i = 0; i < 400 && g.p.x < 38 * T; i++) { __game.steps(1); if (g.fallT > 0) { fell = true; break; } }
+    __game.input({}); __game.steps(40);
+    const gone = [10, 20, 30].map(tx => __game.tile(tx, 3));
+    const result = { fell, gone, x: g.p.x, on: g.set.collapse.on };
+    // a walker is caught
+    __game.start({ name: 'Test', map: ['', '', ' P', row(60), row(60)], collapse: { from: 10, to: 30 } });
+    const h = __game.G; h.p.x = 8 * T; h.p.y = 3 * T; __game.input({ x: 1 }); let fell2 = false;
+    for (let i = 0; i < 700; i++) { __game.steps(1); if (h.fallT > 0) { fell2 = true; break; } }
+    result.walkerFell = fell2; __game.steps(80);
+    result.restored = [10, 20, 30].map(tx => __game.tile(tx, 3)); result.restoredOn = h.set.collapse.on;
+    return result;
+  });
+  expect(r.fell).toBe(false); expect(r.gone).toEqual([' ', ' ', ' ']);
+  expect(r.walkerFell).toBe(true); expect(r.restored).toEqual(['#', '#', '#']); expect(r.restoredOn).toBe(false);
+});

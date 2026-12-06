@@ -12,7 +12,13 @@ const ENEMY = {
   ptero: { w: 56, h: 40, speed: 75, range: 150, bob: 18 },                  // flies back and forth around its home, bobbing
   snowball: { w: 40, h: 40, grav: 2400, speed: 170 },                       // shot by the snow cannon: rolls, falls off ledges, bursts at walls
   weka: { w: 38, h: 44, grav: 2400, speed: 60, flee: 300, steal: 3, far: 620, near: 330 }, // harmless thief: grabs amber and runs (a bit slower than Rex runs)
+  snail: { w: 44, h: 38, grav: 2400, speed: 36 },                           // giant snail: stomp = it hides in its shell; the idle shell can be kicked
+  hog: { w: 46, h: 34, grav: 2400, speed: 58 },                             // hedgehog: spiky, cannot be stomped (only when dizzy)
+  plant: { w: 40, h: 58, rise: 0.4, up: 1.1, sink: 0.4, down: 1.5, near: 70 }, // snapping fern: grows out of the ground in a cycle, never next to Rex
 };
+// The snail's shell: after a stomp it sits still for `hide` s (then the snail comes out again), a kick sends it sliding. A sliding
+// shell never hurts Rex; it knocks over every enemy it hits (the nth one pays n amber, up to `pay`), turns at walls `bounces` times.
+const SHELL = { w: 40, h: 28, speed: 430, hide: 8, wiggle: 1.5, bounces: 4, pay: 5 };
 // The weka never hurts: a touch from the side steals up to `steal` amber (or just bumps Rex when he has none), then it flees.
 // It stops to taunt once it is `far` ahead and runs again when Rex comes within `near`. A stomp, fireball or roar-and-stomp
 // gives the amber back plus one.
@@ -21,16 +27,20 @@ const STOMP_BOUNCE = 430, STOMP_BOUNCE_HELD = 680; // Rex's bounce after a stomp
 
 function newEnemy(kind, x, y, i) {
   const k = ENEMY[kind];
-  return { kind, x, y, x0: x, y0: y, w: k.w, h: k.h, vx: 0, vy: 0, dir: -1, onGround: true, awake: false, knocked: false, gone: false, stun: 0, bob: 0, t: 0.4 + hash(i * 3.7) * 0.6, seed: i, ph: hash(i) * 6 };
+  const e = { kind, x, y, x0: x, y0: y, w: k.w, h: k.h, vx: 0, vy: 0, dir: -1, onGround: true, awake: false, knocked: false, gone: false, stun: 0, bob: 0, t: 0.4 + hash(i * 3.7) * 0.6, seed: i, ph: hash(i) * 6 };
+  if (kind === 'plant') { e.cyc = hash(i * 1.9) * (k.down + k.rise); e.prog = 0; e.h = 0; e.w = 36; } // starts somewhere in its cycle, hidden
+  if (kind === 'snail') { e.shell = false; e.slide = 0; e.shellT = 0; e.bounces = 0; e.shellHits = 0; }
+  return e;
 }
 // Is there ground to step on just ahead of the body in direction dir?
 function groundAhead(L, e, dir) {
   const x = e.x + dir * (e.w / 2 + 6), ty = Math.floor((e.y + 4) / TILE), tx = Math.floor(x / TILE);
-  return isSolid(L, tx, ty) || isOneWay(L, tx, ty);
+  if (isSolid(L, tx, ty) || isOneWay(L, tx, ty)) return true;
+  const r = Math.floor((e.y - 0.5) / TILE); return isSlope(L, tx, r) || isSlope(L, tx, r + 1); // a slope ahead is ground too
 }
 function wallAhead(L, e, dir) {
-  const tx = Math.floor((e.x + dir * (e.w / 2 + 6)) / TILE);
-  return isSolid(L, tx, Math.floor((e.y - 6) / TILE)) || isSolid(L, tx, Math.floor((e.y - e.h + 4) / TILE));
+  const tx = Math.floor((e.x + dir * (e.w / 2 + 6)) / TILE), lo = e.slope ? e.w / 2 + 8 : 6; // on a slope the plateau ahead starts at the feet
+  return isSolid(L, tx, Math.floor((e.y - lo) / TILE)) || isSolid(L, tx, Math.floor((e.y - e.h + 4) / TILE));
 }
 function updateEnemies(dt) {
   const L = G.L, p = G.p;
@@ -53,7 +63,9 @@ function updateEnemies(dt) {
       continue;
     }
     if (e.kind === 'snowball') { if (!e.stun && updateSnowball(e, L, dt)) continue; touchEnemy(e); continue; }
-    if (e.stun) { e.vx = 0; }
+    if (e.kind === 'plant') { updatePlant(e, k, dt); touchEnemy(e); continue; }
+    if (e.kind === 'snail') snailThink(e, k, dt);
+    else if (e.stun) { e.vx = 0; }
     else if (e.kind === 'weta') {
       if (e.onGround) {
         e.vx = 0; e.t -= dt;
@@ -71,14 +83,15 @@ function updateEnemies(dt) {
       if (e.flee) { e.vx = e.dir * k.flee; if (e.onGround && hash(e.seed + Math.floor(G.t * 3)) < 0.02) e.vy = -380; }
       else if (e.loot) { e.vx = 0; e.dir = -away; } // taunting: faces Rex
       else { e.peck = (e.peck || 0) + dt; e.vx = e.peck % 3 < 2.2 ? e.dir * k.speed : 0; } // strolls and pecks
-    } else if (e.kind === 'raptor') {
+    } else if (e.kind === 'raptor' || e.kind === 'hog') {
       if (e.onGround && (!groundAhead(L, e, e.dir) || wallAhead(L, e, e.dir))) e.dir = -e.dir; // cliff turn
       e.vx = e.dir * k.speed;
     }
     e.vy = Math.min(e.vy + k.grav * dt, 900);
     const hit = moveBody(L, e, dt);
     e.onGround = hit.ground;
-    if (hit.wall) e.dir = -hit.wall;
+    if (hit.wall) { if (e.kind === 'snail' && e.shell) shellBounce(e, hit.wall); else e.dir = -hit.wall; }
+    if (e.kind === 'snail' && e.slide) shellStrike(e);
     e.ph += Math.abs(e.vx) * dt * 0.06 + dt;
     if (e.y - e.h > L.ph + 60) e.gone = true;
     touchEnemy(e);
@@ -90,10 +103,14 @@ function touchEnemy(e) {
   if (G.fallT > 0 || G.done) return;
   const a = { x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h }, b = { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
   if (!overlap(a, b)) return;
+  if (e.kind === 'snail' && e.shell) { touchShell(e); return; }
+  if (e.kind === 'plant') { if (e.prog < 0.3) return; if (p.sliding && Math.abs(p.vx) >= MOVES.slideKnock) { slideHit(e); return; } if (e.stun <= 0) hurt(e.x); return; } // never stompable
+  if (p.sliding && Math.abs(p.vx) >= MOVES.slideKnock) { slideHit(e); return; } // Rutschen: a fast slide bowls over whatever it touches
+  if (e.kind === 'hog' && e.stun <= 0) { hurt(e.x); return; } // spikes: a stomp hurts Rex too (only a dizzy hedgehog can be stomped)
   if (e.kind === 'weka' && !(p.vy > 0 && p.py <= e.y - e.h + 16)) { wekaGrab(e); return; }
   if (p.vy > 0 && p.py <= e.y - e.h + 16) { // feet were above the enemy's head last step (stomping works on stunned enemies too)
     p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0;
-    if (e.kind === 'snowball') burstSnow(e); else knock(e, Math.sign(e.x - p.x) || 1, true);
+    if (e.kind === 'snowball') burstSnow(e); else if (e.kind === 'snail') hideSnail(e); else knock(e, Math.sign(e.x - p.x) || 1, true);
     G.chain++; const bonus = G.chain >= 3;
     SFX.stomp(G.chain); if (bonus) { G.amber++; SFX.amber(G.amber); }
     burst(e.x, e.y - e.h, 8, ['#fff', '#e8f4ff', '#ffe08a'], 200, 400, 6, 0.4);
@@ -102,6 +119,11 @@ function touchEnemy(e) {
   }
   if (e.stun > 0) return; // a stunned enemy is harmless
   hurt(e.x);
+}
+function slideHit(e) {
+  const p = G.p; if (e.kind === 'snowball') burstSnow(e); else knock(e, Math.sign(p.vx) || 1, false);
+  G.chain++; SFX.stomp(G.chain); G.amber++; SFX.amber(G.amber); G.freeze = Math.max(G.freeze, 0.04);
+  burst(e.x, e.y - e.h / 2, 8, ['#fff', '#e8f4ff', '#ffe08a'], 220, 300, 6, 0.4); pop(e.x, e.y - e.h - 20, G.chain >= 2 ? `Rutsch ×${G.chain}` : 'Rutsch!');
 }
 function knock(e, dir, stomp) {
   e.knocked = true; e.stun = 0; e.vx = dir * 160; e.vy = stomp ? -260 : -520; e.spin = 0;
@@ -119,6 +141,51 @@ function wekaGrab(e) { // the weka touches Rex from the side: steal, or bump him
     if (!G.wekaTip) { G.wekaTip = true; toast('Hüpf der Weka auf den Kopf!', '#ffe08a'); }
   } else SFX.bump();
 }
+// ---------- snail and shell ----------
+function snailThink(e, k, dt) { // walking snail, idle shell or sliding shell
+  if (e.shell) {
+    if (e.slide) { e.vx = e.slide * SHELL.speed; e.stun = 0; }
+    else { e.vx = 0; e.shellT -= dt; if (e.shellT <= 0) { e.shell = false; e.w = k.w; e.h = k.h; e.y -= 2; } } // the snail comes out again
+  } else if (e.stun) e.vx = 0;
+  else { if (e.onGround && (!groundAhead(G.L, e, e.dir) || wallAhead(G.L, e, e.dir))) e.dir = -e.dir; e.vx = e.dir * k.speed; }
+}
+function hideSnail(e) { e.shell = true; e.slide = 0; e.shellT = SHELL.hide; e.w = SHELL.w; e.h = SHELL.h; e.vx = 0; e.stun = 0; e.bounces = 0; e.shellHits = 0; }
+function kickShell(e, dir) { e.slide = dir; e.bounces = 0; e.shellHits = 0; e.kickCd = 0.25; SFX.kick(); burst(e.x - dir * 18, e.y - 8, 6, ['#e8d6b0', '#fff2d6'], 160, 200, 5, 0.3); }
+function shellBounce(e, wall) { // slides on in the other direction; after `bounces` walls it stops
+  SFX.bump(); e.bounces++; e.slide = e.bounces >= SHELL.bounces ? 0 : -wall; e.shellT = SHELL.hide; G.shake = Math.max(G.shake, 0.08);
+  burst(e.x + wall * 20, e.y - 14, 5, ['#fff', '#e8d6b0'], 140, 200, 5, 0.3);
+}
+function shellStrike(e) { // a sliding shell bowls over everything it touches; the nth one pays n amber
+  for (const o of G.L.enemies) {
+    if (o === e || o.knocked || o.gone || !o.awake || !overlap(boxOf(e), boxOf(o))) continue;
+    if (o.kind === 'plant' && o.prog < 0.3) continue;
+    if (o.kind === 'snowball') burstSnow(o); else knock(o, e.slide, false);
+    const n = Math.min(SHELL.pay, ++e.shellHits); G.amber += n; SFX.stomp(n); SFX.amber(G.amber); G.freeze = Math.max(G.freeze, 0.05);
+    pop(o.x, o.y - o.h - 24, n > 1 ? `Panzer ×${n}  +${n}` : 'Panzer! +1');
+    for (let i = 0; i < n; i++) G.pops.push({ kind: 'amber', x: o.x, y: o.y - o.h, vy: -480 - i * 60, t: 0.55 });
+  }
+}
+function touchShell(e) { // Rex meets a shell: from above he stops it or kicks it; from the side he kicks an idle one; a sliding one never hurts
+  const p = G.p, stomp = p.vy > 0 && p.py <= e.y - e.h + 16;
+  e.kickCd = Math.max(0, (e.kickCd || 0) - DT);
+  if (stomp) {
+    p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0;
+    if (e.slide) { e.slide = 0; e.shellT = SHELL.hide; SFX.stomp(1); } else kickShell(e, Math.sign(e.x - p.x) || p.face);
+    return;
+  }
+  if (e.slide || e.kickCd > 0) return;
+  kickShell(e, Math.sign(e.x - p.x) || p.face); pop(e.x, e.y - e.h - 20, 'Tritt!');
+}
+// ---------- snapping fern ----------
+// Cycle: hidden (down s) -> rises (rise) -> snaps (up) -> sinks (sink). It stays down while Rex stands right next to it.
+function updatePlant(e, k, dt) {
+  if (e.stun) { return; }
+  const cycle = k.down + k.rise + k.up + k.sink, near = Math.abs(G.p.x - e.x) < k.near && G.p.y > e.y - 90 && G.p.y < e.y + 40;
+  if (!(near && e.cyc < k.down)) e.cyc = (e.cyc + dt) % cycle; // waiting at the bottom while Rex is close
+  const c = e.cyc; e.prog = c < k.down ? 0 : c < k.down + k.rise ? (c - k.down) / k.rise : c < k.down + k.rise + k.up ? 1 : 1 - (c - k.down - k.rise - k.up) / k.sink;
+  e.h = k.h * e.prog; e.ph += dt;
+}
+function resetShells(L) { for (const e of L.enemies) if (e.kind === 'snail' && e.shell && e.slide) { e.slide = 0; e.shellT = SHELL.hide; } }
 function resetWeka(L) { for (const e of L.enemies) if (e.kind === 'weka' && e.flee) e.flee = false; } // after a respawn it waits again
 
 // =====================================================================
@@ -250,7 +317,7 @@ function roar() {
   for (let i = 0; i < 3; i++) G.rings.push({ x: cx, y: cy, r: 10, t: 0.7, delay: i * 0.12 });
   for (const e of L.enemies) {
     if (e.knocked || e.gone || Math.hypot(e.x - p.x, (e.y - e.h / 2) - cy) > ROAR.reach) continue;
-    e.awake = true; e.stun = ROAR.stun; if (e.onGround && e.kind !== 'ptero') e.vy = -260;
+    e.awake = true; e.stun = ROAR.stun; if (e.onGround && e.kind !== 'ptero' && e.kind !== 'plant' && !(e.kind === 'snail' && e.shell)) e.vy = -260;
   }
   if (G.boss) bossRoared(cx, cy);
   for (const d of L.decor) {

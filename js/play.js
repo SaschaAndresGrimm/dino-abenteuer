@@ -30,6 +30,9 @@ const MOVES = {
   poundStun: 130,   // px: ground enemies this close to the landing get dizzy
   glideMax: 120,    // fall speed while gliding with the Feder
   dropT: 0.2,       // s a bridge lets Rex fall through after down + jump
+  slideAcc: 1500,   // px/s²: ducking on a slope slides Rex downhill (Rutschen)
+  slideMax: 620,    // top speed of the slide (faster than running)
+  slideKnock: 300,  // sliding at least this fast knocks over the ground enemies Rex touches
 };
 const FALL_RESPAWN = 0.9; // s between falling out (or running out of hearts) and respawning
 const MAX_HEARTS = 3, INV_TIME = 1.6, GROW_FREEZE = 0.5; // never hard-code a heart count: use G.maxH
@@ -39,7 +42,7 @@ const approach = (v, t, d) => v < t ? Math.min(t, v + d) : Math.max(t, v - d);
 function newPlayer(x, y, big = false, fire = false) {
   const S = big ? REX_BIG : REX;
   return { x, y, py: y, w: S.w, h: S.h, big, fire, fireT: 0, vx: 0, vy: 0, face: 1, onGround: true, coyote: 0, buf: 0, jumping: false, ph: 0, sq: 0, skid: false, air: 0, inv: 0, growT: 0,
-    airJumps: 0, duck: false, pound: null, poundT: 0, glide: false, dropT: 0, prevDown: false, player: true, plat: null, boost: false };
+    airJumps: 0, duck: false, pound: null, poundT: 0, glide: false, dropT: 0, prevDown: false, player: true, plat: null, boost: false, slope: 0, tilt: 0, sliding: false };
 }
 const power = p => p.fire ? 2 : p.big ? 1 : 0; // 0 small, 1 Glut-Rex, 2 Feuer-Rex
 const sizeOf = p => p.big ? REX_BIG : REX;
@@ -66,7 +69,12 @@ function updatePlayer(p, dt, inp, L) {
   // duck on the ground; stand up again only where there is room
   if (p.onGround && !p.pound) setDuck(L, p, !!(inp.down && sk.duck)); else if (!p.onGround && p.duck && !p.pound) setDuck(L, p, false);
   const dir = inp.x, top = p.duck ? MOVES.crawl : inp.run ? PHYS.run : PHYS.walk;
+  p.sliding = !!(p.onGround && p.duck && p.slope && sk.duck && !p.pound); // ducking on a slope: slide downhill
   if (p.pound) { p.vx = 0; }
+  else if (p.sliding) {
+    p.skid = false; p.vx = clamp(p.vx - p.slope * MOVES.slideAcc * dt, -MOVES.slideMax, MOVES.slideMax);
+    if (Math.abs(p.vx) > 200 && Math.random() < 0.5) dust(p.x - Math.sign(p.vx) * 14, p.y, 1);
+  }
   else if (p.onGround) {
     if (dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 30) { // skid to turn around
       p.vx += dir * PHYS.skid * dt;
@@ -82,7 +90,7 @@ function updatePlayer(p, dt, inp, L) {
     if (dir) { const lim = Math.max(top, Math.abs(p.vx)); p.vx = clamp(p.vx + dir * PHYS.airAcc * dt, -lim, lim); } // keep running momentum in the air
     else p.vx = approach(p.vx, 0, PHYS.airDec * dt);
   }
-  if (dir && !p.pound) p.face = dir;
+  if (p.sliding && Math.abs(p.vx) > 40) p.face = Math.sign(p.vx); else if (dir && !p.pound) p.face = dir;
 
   // jump: buffered press + coyote time; down + jump on a bridge drops through; in the air a second press is the double jump
   p.buf = inp.jumpPressed ? PHYS.buffer : Math.max(0, p.buf - dt);
@@ -118,6 +126,7 @@ function updatePlayer(p, dt, inp, L) {
   else if (!hit.ground && platLand(L, p)) hit.ground = true; // moving platforms and branches (one-way)
   else if (hit.ground) p.plat = null;
   p.onGround = hit.ground;
+  p.tilt = approach(p.tilt || 0, hit.ground ? p.slope : 0, dt * 6); // the sprite leans into a slope
   if (hit.ground) {
     if (p.pound === 'fall') { if (poundLand(L, p)) { p.onGround = false; p.vy = MOVES.poundV; } } // smashed through a block: keep falling
     else if (!wasGround) { // landing
@@ -137,7 +146,7 @@ function landingSoon(L, p) {
   const reach = p.y + p.vy * PHYS.buffer, c0 = Math.floor((p.x - p.w / 2) / TILE), c1 = Math.floor((p.x + p.w / 2 - 0.01) / TILE);
   for (let ty = Math.floor(p.y / TILE); ty <= Math.floor(reach / TILE); ty++) for (let tx = c0; tx <= c1; tx++) {
     if (ty * TILE < p.y - 0.5) continue;
-    if (isSolid(L, tx, ty) || isOneWay(L, tx, ty)) return ty * TILE <= reach;
+    if (isSolid(L, tx, ty) || isOneWay(L, tx, ty) || isSlope(L, tx, ty)) return ty * TILE <= reach;
   }
   return false;
 }
@@ -291,7 +300,11 @@ function pickups() {
     }
   }
   if (L.goal && p.x > L.goal.x - 20 && p.y <= L.goal.y + 4 && p.y > L.goal.y - 200) finishLevel();
+  else if (L.exit2 && Math.abs(p.x - L.exit2.x) < 30 && p.y <= L.exit2.y + 4 && p.y > L.exit2.y - 120) finishLevel(true);
 }
+// The goal bar slides up and down between the goal posts; crossing the goal while it touches Rex pays bonus amber (not part of the level's amber total)
+const GOALBAR = { period: 1.7, lo: 22, hi: 150, thick: 18, bonus: 5 };
+function goalBarY(goal, t) { return goal.y - GOALBAR.lo - (GOALBAR.hi - GOALBAR.lo) * (0.5 - 0.5 * Math.cos(t / GOALBAR.period * Math.PI * 2)); }
 
 // Falling into a pit costs no heart (and keeps the Glut-Ei): Rex just comes back at the last checkpoint.
 function fellOut() {
@@ -303,7 +316,7 @@ function respawn() {
   Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.feather = feather; p.inv = 1;
   if (G.ko) { G.hearts = G.maxH; G.ko = false; }
   if (G.boss) bossRespawn();
-  resetWeka(G.L);
+  resetWeka(G.L); resetShells(G.L);
   for (const A of G.level.areas) { resetPlats(A); clearSpawned(A); }
   resetSetPieces();
   snapCamera();
@@ -338,14 +351,21 @@ function powerFire() { // the Chili-Schote: big and fire in one go
 // The results card waits for an outro (1-1: the Krallenkönig runs off with a Glutstein)
 const OUTRO = { in: [0.3, 0.9], talk: 3.6, out: 4.3 };
 function resultsAt() { return G.def.outro ? OUTRO.out + 0.2 : 1.4; }
-function finishLevel() {
-  G.done = 0.0001; SFX.goal();
-  burst(G.L.goal.x, G.L.goal.y - 120, 40, ['#ff5a4a', '#ffd34d', '#5ad1ff', '#7fd67a', '#fff'], 420, 500, 7, 1.4);
+function finishLevel(secret = false) {
+  const p = G.p, gate = secret ? G.L.exit2 : G.L.goal;
+  G.done = 0.0001; G.secretExit = secret; SFX.goal();
+  burst(gate.x, gate.y - 120, secret ? 60 : 40, secret ? ['#fff', '#ffe08a', '#ff9a3c', '#c58cff'] : ['#ff5a4a', '#ffd34d', '#5ad1ff', '#7fd67a', '#fff'], 420, 500, 7, 1.4);
+  G.bonus = 0;
+  if (!secret) { // the goal bar: it hit Rex = bonus amber
+    const by = G.barY = goalBarY(gate, G.t);
+    if (by + GOALBAR.thick / 2 > p.y - p.h && by - GOALBAR.thick / 2 < p.y) { G.bonus = GOALBAR.bonus; SFX.heart(); G.freeze = 0.08; pop(gate.x, by - 40, `Volltreffer! +${G.bonus}`); burst(gate.x, by, 24, ['#fff', '#ffe08a', '#ffa520'], 360, 300, 6, 0.9); }
+  }
   const k = G.def.id, total = G.level.amberTotal;
   G.total = total;
   if (typeof G.li !== 'number' || !k) return; // custom test maps are not saved
   G.firstWin = !save.done[k];
-  save.done[k] = true; save.amber += G.amber;
+  if (secret) { G.firstSecret = !save.secret[k]; save.secret[k] = true; }
+  save.done[k] = true; save.amber += G.amber + G.bonus;
   save.best[k] = Math.max(save.best[k] || 0, G.amber);
   const old = save.sparks[k] || []; G.newSparks = G.sparks.filter((s, i) => s && !old[i]).length;
   save.sparks[k] = G.sparks.map((s, i) => !!(s || old[i]));

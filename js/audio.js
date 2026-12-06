@@ -54,6 +54,8 @@ const SFX = {
   checkpoint() { [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.16, 'triangle', 0.14, i * 0.08)); },
   fall() { tone(700, 120, 0.7, 'triangle', 0.16); },
   bump() { tone(180, 120, 0.08, 'square', 0.1); noise(0.05, 0.12, 700); },
+  kick() { tone(220, 520, 0.1, 'square', 0.1); noise(0.07, 0.14, 1500); tone(660, 880, 0.08, 'triangle', 0.08, 0.06); },
+  snap() { tone(420, 160, 0.06, 'square', 0.09); noise(0.04, 0.1, 2600); },
   sprout() { [392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.02, 0.1, 'triangle', 0.12, i * 0.06)); },
   crumble() { noise(0.25, 0.28, 1200); tone(140, 60, 0.2, 'square', 0.08); },
   grow() { [0, 1, 2, 3, 4, 5].forEach(i => { const f = 262 * Math.pow(2, (i * 2 + (i % 2) * 3) / 12); tone(f, f, 0.08, 'square', 0.08, i * 0.07); }); tone(523, 1047, 0.4, 'triangle', 0.1, 0.42); },

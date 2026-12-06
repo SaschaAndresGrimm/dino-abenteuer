@@ -1,0 +1,66 @@
+# Improvement plan: from prototype levels to a Super-Mario-World-like experience
+
+Written after a review of world 1 (December 2026). The art style, the physics and the tooling are good; what holds the game back is
+that every level is **one flat horizontal strip** with a **small cast** of enemies and **few memorable moments**. Three improvements,
+in build order. Status is kept at the bottom of this file.
+
+## 1. Shape and depth: levels that are places, not strips
+
+Problem: ground is a flat 3-row slab with pits cut into it; height only comes from pillars and floating blocks; nothing is in front of
+Rex; every level is about 14 rows tall, so there is no room for a high route.
+
+| Piece | What | Where |
+|---|---|---|
+| **Slopes** `/` `\` | 45° one-tile slopes (up to the right / up to the left). Rex and walkers run up and down smoothly (`slopeSurf`, step tolerance in `moveBody`); snowballs roll down them; **ducking on a slope slides Rex downhill** (Rutschen: speed and a swoosh, a shortcut for good players). Drawn as grass-capped dirt wedges that join the ground. | `js/world.js`, `js/play.js`, `js/draw.js` |
+| **Foreground layer** | A cached layer of leaves and fern fronds in front of Rex (parallax faster than the ground), per look, plus walk-behind foreground bushes `z` that fade out while Rex stands in them (a secret can hide there). | `js/looks.js`, `js/draw.js` |
+| **Layered routes** | Taller maps (5 extra rows on top) with a **high route** over the hills: amber trail, a Glutfunke, reached by a running jump, a fern bounce or the slope slide. The low route stays the easy main path. | `js/levels.js` |
+| **Hills** | The flat stretches of 1-1, 1-2, 1-3 and 1-4 get rolling hills, valleys and cliffs. 1-2 (Farn-Hügel) becomes real hills with slopes the snowballs roll down. | `js/levels.js` |
+
+Rules: slopes are always walkable without a jump; a slope never ends in a wall of height 1 that a standing jump cannot clear; a slope
+tile needs ground under it (`#` fill); the high route is never required.
+
+## 2. A bigger cast with different rules
+
+Problem: four enemies, all "walk back and forth, stomp or avoid"; the only thing that changes behaviour is the roar.
+
+| Enemy | Char | Rule |
+|---|---|---|
+| **Riesenschnecke** (giant snail, `ENEMY.snail`) | `l` | Walks slowly. A stomp pulls it into its shell. An idle **shell can be kicked** (touch it from the side): it slides fast, turns at walls, **knocks over every enemy it hits** (a chain pays more amber each time) and never hurts Rex (kid-friendly); a stomp stops it. A tool, like Mario's shell. |
+| **Stachel-Igel** (hedgehog, `ENEMY.hog`) | `d` | Walks, **cannot be stomped** (the stomp hurts and bounces Rex). Fireballs, a kicked shell, the Stampfer landing next to it (stun, then it is stompable) and the roar (stun) beat it. Makes the player use the toolbox instead of the jump button. |
+| **Schnappfarn** (snapping plant, `ENEMY.plant`) | `p` | Grows out of the ground cell: hidden, rises, snaps, hides. Not stompable; fireballs and shells kill it. Never rises while Rex stands next to it. Timed, so you jump over it when it is down. |
+
+Each new enemy: entry in `ENEMY` and `ENEMY_CHARS`, movement in `updateEnemies`, drawing in `drawEnemies`, a rule in the level bot,
+the character in the map check, and a signpost or helper before its first appearance (introduce safely).
+
+Power-ups: the existing three (Glut-Ei, Chili, Feder) stay; the kickable shell and the slope slide are the new movement tools.
+A cape-like power-up was considered and dropped for now (the run button already means fire; a second use of it would make accidental
+attacks when starting to run).
+
+## 3. Memorable levels: set pieces, secrets and a reward loop
+
+| Piece | What |
+|---|---|
+| **Crumbling ground** (`def.collapse = { from, to }`) | A new set piece next to the snowball chase and the rising water: when Rex passes `from`, the ground starts to crack and falls away tile by tile behind him in a wave that is a bit slower than Rex runs; shake, dust, rumble, a warning toast. Respawn resets it. Used for the final sprint of 1-1. |
+| **Goal bar** | A bar slides up and down on the goal gate (Mario's goal tape). Crossing it high pays up to 5 bonus amber and a "Volltreffer!" pop. Never part of the amber total (it is a bonus). |
+| **Secret exit** (`R` tile) | A second goal hidden on the high route of one level. Finishing through it marks `save.secret[id]` and opens a **bonus plate** on the map that branches off the main path (a short bonus level with its own look, music and card). The map shows a key-hole until then. |
+| **Juice** | Stomp chains show a counter that grows, amber pickups sparkle in a trail, landing dust and a slow-mo flash on the last hit are already there for the boss: add small screen freezes for a shell strike and a goal-bar hit. |
+| **Pacing** | Checkpoint before every set piece, rest after it (see DESIGN.md section 6). |
+
+## Build order
+1. Docs (this file).
+2. Slopes in the world, player, enemies, drawing, tests, level bot.
+3. Foreground layer and `z`.
+4. New enemies (snail and shell, hedgehog, snapping plant) with tests and a bot rule.
+5. Level rework: hills, a high route and the new enemies in 1-1 to 1-4; keep the bot passing.
+6. Crumbling ground, goal bar, secret exit and bonus plate, juice.
+7. Update CLAUDE.md, DESIGN.md and WORLD1.md, run the whole suite.
+
+## Status
+Done (all tests green, `npm test`): slopes with sliding, the foreground layer and `z` bushes, snail/shell, hedgehog and snapping fern with bot rules, taller maps with hills for 1-1, 1-2 and 1-4, crumbling ground (end of 1-1), the goal bar, the secret exit in 1-2 and the bonus plate `bonus1` with its map branch, `save.secret`.
+
+Not done / deferred:
+- The cape power-up (dropped on purpose, see above).
+- 1-3 and the fortress did not get hills or the new critters.
+- Extra juice beyond the goal-bar freeze and pop (stomp-chain counter, amber trails) is not built.
+- Only one secret exit exists; the other levels have none yet.
+- Everything here is untested by a child yet: tune the numbers in `MOVES`, `SHELL`, `COLLAPSE`, `GOALBAR` after play-testing with Oli and Fabio.

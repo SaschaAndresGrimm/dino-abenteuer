@@ -24,7 +24,7 @@ test('the map: the start card, locked plates, walking and entering a level', asy
   expect(r.afterTitle).toBe(false);
   expect(r.intro).toBe(true); // the first start tells the story
   expect(r.introDone).toBe(true);
-  expect(r.open).toEqual([true, true, false, false, false, false]); // Übung and 1-1 are open from the start
+  expect(r.open).toEqual([true, true, false, false, false, false, false]); // Übung and 1-1 are open from the start; the secret plate is hidden
   expect(r.at).toBe(1);
   expect(r.level).toBe('w1-1');
 });

@@ -29,6 +29,9 @@ const THEMES = {
   'w1-4': { key: 53, mode: 'maj', bpm: 122, prog: [[0, 'maj'], [0, 'maj'], [5, 'maj'], [7, 'maj'], [0, 'maj'], [9, 'min'], [5, 'maj'], [7, 'maj']],
     X: [[0, 1, 0], [2, 1, 2], [4, 1, 1], [6, 1, 3], [8, 2, 2], [12, 1, 1], [14, 1, 0]], Y: [[0, 1, 3], [2, 1, 2], [4, 1, 3], [6, 1, 1], [8, 1, 2], [10, 1, 0], [12, 4, 1]],
     lead: { wave: 'square', vol: 0.04, legato: 0.5, pluck: 0.2 }, bass: 'bounce', drums: 'bouncy', pad: 0 }, // weka: sneaky staccato
+  bonus1: { key: 60, mode: 'maj', bpm: 126, prog: [[0, 'maj'], [5, 'maj'], [9, 'min'], [7, 'maj'], [0, 'maj'], [5, 'maj'], [7, 'maj'], [0, 'maj']],
+    X: [[0, 2, 1], [2, 1, 2], [4, 2, 3], [7, 1, 2], [8, 2, 1], [10, 2, 0], [12, 4, 2]], Y: [[0, 2, 3], [2, 2, 2], [4, 2, 1], [6, 2, 2], [8, 4, 3], [12, 2, 1], [14, 2, 0]],
+    lead: { wave: 'triangle', vol: 0.075, legato: 0.55, pluck: 0.4 }, bass: 'bounce', drums: 'bouncy', pad: 1, arp: true, bells: true }, // the secret cave: sparkling and happy
   'w1-f': { key: 50, mode: 'min', fixed: true, frost: 0.8, bpm: 92, prog: COLD_PROG,
     X: [[0, 4, 0], [4, 4, 0], [8, 2, 1], [10, 2, 0], [12, 4, -1]], Y: [[0, 6, 2], [6, 2, 1], [8, 4, 0], [12, 4, -1]],
     lead: { wave: 'sawtooth', vol: 0.035, legato: 0.9, pluck: 0.5 }, bass: 'eighth', drums: 'march', pad: 1 }, // the fortress: brooding

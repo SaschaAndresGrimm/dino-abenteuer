@@ -180,6 +180,37 @@ function paintGround(open, depth, v, look = '', snowy = false) { // look: '' jun
     }
   }
 }
+// '/' and '\\': a 45° wedge of ground with a grass band along the diagonal. open: bit 2 right, 4 down, 8 left (the vertical side and the bottom get an outline when nothing joins them)
+function paintSlope(dir, open, v, look = '', snowy = false) {
+  const T_ = TILE, cave = look === 'cave', fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground, up = dir === '/';
+  const tri = () => { ctx.beginPath(); if (up) { ctx.moveTo(-1, T_ + 1); ctx.lineTo(T_ + 1, T_ + 1); ctx.lineTo(T_ + 1, -1); } else { ctx.moveTo(T_ + 1, T_ + 1); ctx.lineTo(-1, T_ + 1); ctx.lineTo(-1, -1); } ctx.closePath(); };
+  const hy = x => up ? T_ - x : x; // diagonal height at x
+  const base = (cave ? CAVE_ROCK : fort ? FORT_STONE : pal.dirt)[1];
+  ctx.save(); tri(); ctx.clip(); ctx.fillStyle = base; ctx.fillRect(-1, -1, T_ + 2, T_ + 2);
+  const rnd = rng(v * 811 + (up ? 5 : 9));
+  for (let i = 0; i < 3; i++) { const x = 8 + rnd() * 32, y = 18 + rnd() * 26; if (y < hy(x) + 14) continue; const rx = 3 + rnd() * 4; ell(x, y, rx, rx * 0.7, 0, shade(base, 0.82)); ell(x - 1, y - 1, rx * 0.5, rx * 0.3, 0, shade(base, 1.18)); }
+  if (fort) { ctx.fillStyle = shade(base, 0.78); ctx.fillRect(-1, 31, T_ + 2, 2.5); }
+  // grass band along the diagonal (moss in the cave, frost on the fortress)
+  const gc = cave ? '#4a9a84' : fort ? '#a9d4b0' : pal.grass[1], gl = cave ? '#86d6b8' : fort ? '#f4fbff' : pal.grass[0];
+  ctx.lineCap = 'butt'; ctx.strokeStyle = gc; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(-8, hy(-8) + 3); ctx.lineTo(T_ + 8, hy(T_ + 8) + 3); ctx.stroke();
+  ctx.strokeStyle = gl; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-8, hy(-8) - 1); ctx.lineTo(T_ + 8, hy(T_ + 8) - 1); ctx.stroke();
+  if (snowy) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-8, hy(-8) - 3); ctx.lineTo(T_ + 8, hy(T_ + 8) - 3); ctx.stroke(); }
+  for (let x = 4; x < T_; x += 8) { ctx.strokeStyle = shade(gc, 0.7); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, hy(x) + 9 + (hash(x + v) * 5 | 0)); ctx.lineTo(x + 2, hy(x) + 14 + (hash(x + v) * 5 | 0)); ctx.stroke(); } // grass roots
+  ctx.restore();
+  ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(-2, hy(-2)); ctx.lineTo(T_ + 2, hy(T_ + 2)); ctx.stroke(); // the slope's outline
+  const side = up ? 2 : 8, sx = up ? T_ : 0;
+  ctx.lineWidth = 6; ctx.save(); tri(); ctx.clip();
+  if (open & side) { ctx.beginPath(); ctx.moveTo(sx, -2); ctx.lineTo(sx, T_ + 2); ctx.stroke(); }
+  if (open & 4) { ctx.beginPath(); ctx.moveTo(-2, T_); ctx.lineTo(T_ + 2, T_); ctx.stroke(); }
+  ctx.restore();
+  for (let i = 0; i < 4; i++) { // blades along the edge, standing straight up
+    const x = 6 + i * 11 + hash(v * 3 + i * 1.9) * 6, hgt = 5 + hash(v + i * 9.3) * 5, y = hy(x);
+    ctx.beginPath(); ctx.moveTo(x - 2.5, y + 1); ctx.quadraticCurveTo(x, y - hgt * 0.4, x + 1, y - hgt); ctx.quadraticCurveTo(x + 1, y - hgt * 0.3, x + 2.5, y + 1); ctx.closePath();
+    ctx.fillStyle = cave ? '#5fb89a' : fort ? '#cfe8d6' : pal.blade; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  ctx.restore();
+}
 function paintStone(open, v) {
   rr(1, 1, TILE - 2, TILE - 2, 7); ctx.fillStyle = vgrad(0, TILE, '#c9c1b0', '#a39a88', '#7d7565'); ctx.fill();
   rr(5, 5, TILE - 10, TILE - 10, 5); ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.stroke();
@@ -269,7 +300,7 @@ function paintGate(open) {
   if (open & 4) for (const x of [8, 20, 32, 44]) { ctx.beginPath(); ctx.moveTo(x - 4, TILE - 2); ctx.lineTo(x, TILE + 9); ctx.lineTo(x + 4, TILE - 2); ctx.closePath(); ctx.fillStyle = '#9aa0ac'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); }
 }
 function gateOffset(L, tx, ty) { const g = L.gates.find(q => q.tx === tx && q.ty === ty); return g && g.anim ? g.anim * TILE * 2.5 : 0; } // a closing gate slides down from above
-function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && tileAt(L, tx, ty - d - 1) === '#') d++; return d; }
+function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && (tileAt(L, tx, ty - d - 1) === '#' || isSlope(L, tx, ty - d - 1))) d++; return d; }
 function drawTiles(L, cam) {
   const S = TILE + TPAD * 2, tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1), tx1 = Math.min(L.w - 1, Math.ceil((cam.x + W) / TILE));
   const ty0 = Math.max(0, Math.floor(cam.y / TILE) - 1), ty1 = Math.min(L.h - 1, Math.ceil((cam.y + H) / TILE));
@@ -279,11 +310,17 @@ function drawTiles(L, cam) {
     if (c === 'X') { drawSwitchBlock(L.sw, tx * TILE - cam.x, ty * TILE - cam.y + bumpOffset(L, tx, ty)); continue; }
     if (c === 'N' || c === 'n') { drawSwitchTile(c, L.sw, tx * TILE - cam.x, ty * TILE - cam.y); continue; }
     const ground = k => k === '#' || k === 'W'; // a walk-through wall joins the ground around it
-    const same = (dx, dy) => { const n = tileAt(L, tx + dx, ty + dy); return c === '=' ? n === '=' : ground(c) ? ground(n) : n === c; };
+    const same = (dx, dy) => {
+      const n = tileAt(L, tx + dx, ty + dy);
+      if (SLOPE[n] && ground(c)) return dy === -1 || (n === '/' ? dx === -1 : dx === 1); // a slope joins the ground above it and on its tall side
+      if (SLOPE[c]) return (dy === 1 && ground(n)) || (dy === 0 && dx === (c === '/' ? 1 : -1) && ground(n)); // a slope joins the ground under it and at its tall side
+      return c === '=' ? n === '=' : ground(c) ? ground(n) : n === c;
+    };
     const open = (same(0, -1) ? 0 : 1) | (same(1, 0) ? 0 : 2) | (same(0, 1) ? 0 : 4) | (same(-1, 0) ? 0 : 8);
     const v = ((tx * 7 + ty * 13) % 5 + 5) % 5;
     let spr;
     if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = L.theme === 'cave' || L.theme === 'fort' ? L.theme : LOOKS[G.def.id] ? G.def.id : ''; spr = tileSprite(`g${look}${snowy ? 'f' : ''}${open}.${d}.${v}`, () => paintGround(open, d, v, look, snowy)); }
+    else if (SLOPE[c]) { const look = L.theme === 'cave' || L.theme === 'fort' ? L.theme : LOOKS[G.def.id] ? G.def.id : ''; spr = tileSprite(`sl${c}${look}${snowy ? 'f' : ''}${open & 14}.${v % 3}`, () => paintSlope(c, open, v, look, snowy)); }
     else if (c === 'K') spr = tileSprite(`t${open}.${v}`, () => paintTrunk(open, v, tx));
     else if (c === 'D') spr = tileSprite(`d${open & 4}`, () => paintGate(open));
     else if (c === 'S') spr = tileSprite(`s${open & 1}.${v % 3}`, () => paintStone(open, v));
@@ -291,7 +328,7 @@ function drawTiles(L, cam) {
     else if (c === 'I') spr = tileSprite(`i${v % 3}`, () => paintIce(v));
     else if (BLOCKS[c]) spr = tileSprite(`k${c}`, () => paintBlock(c, v));
     const by = BLOCKS[c] ? bumpOffset(L, tx, ty) : c === 'D' ? -gateOffset(L, tx, ty) : 0;
-    if (spr) { const fa = c === 'W' ? fakeWallAlpha(L, tx, ty) : 1; if (fa < 1) ctx.globalAlpha = fa; ctx.drawImage(spr, tx * TILE - cam.x - TPAD, ty * TILE - cam.y - TPAD + by, S, S); ctx.globalAlpha = 1; }
+    if (spr) { const fa = c === 'W' ? fakeWallAlpha(L, tx, ty) : 1; if (fa < 1) ctx.globalAlpha = fa; ctx.drawImage(spr, tx * TILE - cam.x - TPAD + collapseShake(tx), ty * TILE - cam.y - TPAD + by, S, S); ctx.globalAlpha = 1; }
     if (c === 'A' || c === 'E' || c === 'F') { // a live shimmer says "hit me"
       const x = tx * TILE - cam.x + 24, y = ty * TILE - cam.y + 24 + by, ph = T * 2.4 + tx * 0.9;
       glow(x, y, 30, c === 'A' ? '255,200,90' : c === 'E' ? '255,150,60' : '255,90,50', 0.22 + 0.12 * Math.sin(ph));
@@ -458,10 +495,24 @@ function drawGoal(L, cam) {
   for (const dx of [-62, 62]) { ctx.strokeStyle = INK; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(x + dx, y); ctx.lineTo(x + dx, y - 170); ctx.stroke(); ctx.strokeStyle = '#a8703c'; ctx.lineWidth = 10; ctx.stroke(); circle(x + dx, y - 176, 9, '#ffd34d'); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.beginPath(); ctx.arc(x + dx, y - 176, 9, 0, 7); ctx.stroke(); }
   rr(x - 74, y - 168, 148, 40, 10); ctx.fillStyle = vgrad(y - 168, y - 128, '#e8b070', '#b97a3c'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
   otxt('ZIEL', x, y - 147, 26, '#fff3c0', INK, 5);
-  if (!G.done) { // ribbon to run through
-    ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x - 56, y - 70); ctx.quadraticCurveTo(x, y - 58 + Math.sin(T * 3) * 4, x + 56, y - 70); ctx.stroke();
-    ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 5; ctx.stroke();
-  }
+  // the goal bar slides up and down between the posts: touch it for bonus amber
+  const by = (G.done && G.barY !== undefined ? G.barY : goalBarY(L.goal, G.t)) - cam.y, hit = G.done && G.bonus > 0;
+  ctx.strokeStyle = INK; ctx.lineWidth = GOALBAR.thick; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - 58, by); ctx.lineTo(x + 58, by); ctx.stroke();
+  ctx.strokeStyle = hit ? '#ffe08a' : '#ff5a4a'; ctx.lineWidth = GOALBAR.thick - 6; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 50, by - 3); ctx.lineTo(x + 50, by - 3); ctx.stroke();
+  for (const dx of [-58, 58]) { circle(x + dx, by, 9, INK); circle(x + dx, by, 6.5, '#ffd34d'); }
+  if (hit) glow(x, by, 90, '255,220,120', 0.6);
+}
+// R: the secret exit, a shimmering violet-gold gate
+function drawSecretExit(L, cam) {
+  const g = L.exit2; if (!g) return;
+  const x = g.x - cam.x, y = g.y - cam.y; if (x < -120 || x > W + 120) return;
+  glow(x, y - 50, 80, '200,140,255', 0.5 + 0.15 * Math.sin(T * 4));
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK; ctx.lineWidth = 15; ctx.beginPath(); ctx.moveTo(x - 30, y); ctx.lineTo(x - 30, y - 100); ctx.quadraticCurveTo(x, y - 128, x + 30, y - 100); ctx.lineTo(x + 30, y); ctx.stroke();
+  ctx.strokeStyle = '#8a5cc0'; ctx.lineWidth = 9; ctx.stroke();
+  ctx.fillStyle = 'rgba(190,140,255,.35)'; ctx.beginPath(); ctx.moveTo(x - 26, y); ctx.lineTo(x - 26, y - 100); ctx.quadraticCurveTo(x, y - 122, x + 26, y - 100); ctx.lineTo(x + 26, y); ctx.fill();
+  for (let i = 0; i < 4; i++) drawStar(x + Math.sin(T * 1.5 + i * 1.7) * 14, y - 24 - ((T * 28 + i * 24) % 80), 4 + i % 2 * 2, '#fff3b0');
 }
 function drawAmberAll(L, cam) {
   for (const a of L.amber) {
@@ -511,6 +562,71 @@ function drawWeka(x, y, ph, flip, loot, run) {
   if (loot) { glow(36, -33, 18, '255,190,80', 0.6); drawAmber(37, -33, 6.5); }
   ctx.restore();
 }
+// Giant snail (Powelliphanta): a soft grey-green body with eye stalks under a big amber spiral shell. Hidden: only the shell, rolling when it slides.
+function drawShell(sz, spin) {
+  ctx.save(); ctx.rotate(spin);
+  ctx.beginPath(); ctx.arc(0, 0, sz, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, sz - 2.5, 0, Math.PI * 2); ctx.fillStyle = vgrad(-sz, sz, '#f3b562', '#c97a2c', '#8e4f1c'); ctx.fill();
+  ctx.strokeStyle = 'rgba(70,35,10,.75)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); for (let a = 0; a < 11; a += 0.25) { const r = 2 + a * (sz - 6) / 11; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,240,200,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, sz - 6, -2.6, -1.4); ctx.stroke();
+  ctx.restore();
+}
+function drawSnail(x, y, ph, flip, shell, spin, wig) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (shell) { // just the shell: a sliding one rolls, one about to wake wiggles
+    ctx.translate(wig ? Math.sin(T * 40) * 2 : 0, -SHELL.h / 2); drawShell(SHELL.h / 2 + 3, spin || 0);
+    if (!spin && wig) { ell(8, 4, 8, 5, 0, '#9fb08a'); }
+    ctx.restore(); return;
+  }
+  const st = Math.sin(ph * 2) * 1.5;
+  ctx.beginPath(); ctx.moveTo(-26, -1); ctx.quadraticCurveTo(-4, -8 + st, 22, -6); ctx.quadraticCurveTo(30, -10, 30, -20); ctx.quadraticCurveTo(27, -22, 25, -14); ctx.quadraticCurveTo(14, 0, -26, 2); ctx.closePath();
+  ctx.fillStyle = vgrad(-20, 2, '#b9c9a0', '#8da174'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  for (const [ex, ey, a] of [[27, -22, -0.1], [31, -20, 0.5]]) { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex - 1, ey + 4); ctx.lineTo(ex + 4 + Math.sin(T * 3 + a) * 1.5, ey - 9); ctx.stroke(); circle(ex + 4 + Math.sin(T * 3 + a) * 1.5, ey - 10, 3.6, INK); circle(ex + 4.4 + Math.sin(T * 3 + a) * 1.5, ey - 10.4, 2.2, '#fff'); circle(ex + 5, ey - 10.4, 1, INK); }
+  ctx.translate(-4, -22 + st * 0.3); drawShell(17, 0.3);
+  ctx.restore();
+}
+// Stachel-Igel: a brown hedgehog with a back full of quills
+function drawHog(x, y, ph, flip, dizzy) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const step = Math.sin(ph * 1.8), bob = Math.abs(step) * 1.6;
+  for (const [lx, k] of [[-10, 1], [8, -1]]) { ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(lx, -9); ctx.lineTo(lx + step * k * 5, -1); ctx.stroke(); }
+  ctx.translate(0, -bob);
+  for (let i = 0; i < 9; i++) { // quills, a bit longer in the middle
+    const a = Math.PI + 0.25 + i * 0.3, r = 17, l = 11 + Math.sin(i / 8 * Math.PI) * 6;
+    const bx = -2 + Math.cos(a) * r, by = -15 + Math.sin(a) * 14, tx = bx + Math.cos(a) * l * (1 + (dizzy ? 0 : 0)), ty = by + Math.sin(a) * l;
+    ctx.beginPath(); ctx.moveTo(bx - 3, by + 2); ctx.lineTo(tx, ty); ctx.lineTo(bx + 3.5, by - 1); ctx.closePath(); ctx.fillStyle = i % 2 ? '#5b3b22' : '#7a5230'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+  }
+  ell(-2, -15, 19, 13, 0, INK); ell(-2, -15, 16.5, 10.8, 0, vgrad(-26, -4, '#9a6a3c', '#6f4624'));
+  ctx.beginPath(); ctx.moveTo(10, -22); ctx.quadraticCurveTo(26, -20, 31, -12); ctx.quadraticCurveTo(24, -6, 10, -8); ctx.closePath(); ctx.fillStyle = '#d9b48a'; ctx.fill(); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke(); // snout
+  circle(31, -12, 3, INK); circle(17, -17, 2.8, INK); circle(17.6, -17.6, 1, '#fff');
+  ctx.restore();
+}
+// Schnappfarn: a stalk with a snapping head, grows out of a little hole; prog 0 (hidden) .. 1 (fully up)
+function drawPlant(x, y, prog, ph, stunned) {
+  ctx.save(); ctx.translate(x, y); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ell(0, 1, 24, 7, 0, INK); ell(0, 1, 20.5, 5, 0, '#4a3220'); // the hole it grows from
+  const h = 8 + 50 * prog;
+  if (prog > 0.02) {
+    ctx.save(); ctx.beginPath(); ctx.rect(-40, -80, 80, 80 + 2); ctx.clip();
+    const sway = Math.sin(ph * 4) * 3 * prog;
+    ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 2); ctx.quadraticCurveTo(sway, -h * 0.5, sway * 1.4, -h); ctx.stroke();
+    ctx.strokeStyle = '#4fa83c'; ctx.lineWidth = 5; ctx.stroke();
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(0, -4); ctx.quadraticCurveTo(d * 18, -h * 0.35, d * 24, -h * 0.2); ctx.quadraticCurveTo(d * 12, -h * 0.15, 0, -4); ctx.fillStyle = '#3f8f34'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke(); } // leaves
+    if (prog > 0.25) { // the head: two jaws that snap
+      const open = stunned ? 0.35 : 0.5 + 0.5 * Math.sin(T * 9), hx = sway * 1.4, hy = -h;
+      ctx.save(); ctx.translate(hx, hy);
+      for (const d of [-1, 1]) {
+        ctx.save(); ctx.rotate(d * (0.15 + open * 0.55)); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(d * 22, -4, d * 24, -22); ctx.quadraticCurveTo(d * 8, -30, 0, -6); ctx.closePath();
+        ctx.fillStyle = vgrad(-26, 0, '#ff6b6b', '#c4284a'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+        ctx.fillStyle = '#fff'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(d * (6 + i * 5), -9 - i * 5); ctx.lineTo(d * (3 + i * 5), -16 - i * 5); ctx.lineTo(d * (10 + i * 5), -12 - i * 5); ctx.closePath(); ctx.fill(); }
+        circle(d * 14, -10, 2, '#fff3b0'); ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  } else { ctx.strokeStyle = INK; ctx.lineWidth = 2.5; for (const d of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(d * 8, 0); ctx.lineTo(d * 11, -6 - (d === 0 ? 3 : 0)); ctx.stroke(); } } // leaf tips peek out of the hole
+  ctx.restore();
+}
 function drawGlutstein(x, y, s = 1) { // a Glutstein: a faceted, glowing ember stone of the Feuerherz
   glow(x, y, 50 * s, '255,140,50', 0.55 + 0.15 * Math.sin(T * 5));
   ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.rotate(Math.sin(T * 2) * 0.1); ctx.lineJoin = 'round';
@@ -532,6 +648,9 @@ function drawEnemies(L, cam) {
     else if (e.kind === 'raptor') oRaptor(x, y, 0.42, e.ph, e.dir < 0, SNOW_RAPTOR);
     else if (e.kind === 'ptero') oPtero(x, y - e.h / 2, 0.62, e.ph, e.dir < 0, FROST_PTERO);
     else if (e.kind === 'snowball') drawSnowball(x, y, e.w / 2, e.spin || 0);
+    else if (e.kind === 'snail') drawSnail(x, y, e.ph, e.dir < 0, e.shell, e.slide ? (e.spin = (e.spin || 0) + e.slide * 0.35) : 0, e.shell && !e.slide && e.shellT < SHELL.wiggle);
+    else if (e.kind === 'hog') drawHog(x, y, e.ph, e.dir < 0, e.stun > 0);
+    else if (e.kind === 'plant') drawPlant(x, y, e.prog, e.ph, e.stun > 0);
     else if (e.kind === 'weka') { drawWeka(x, y, e.ph, e.dir < 0, e.loot, e.flee); if (e.loot && !e.flee && !e.knocked) otxt('Ätsch!', x, y - e.h - 22 + Math.sin(T * 6) * 3, 18, '#fff3b0', 'rgba(0,0,0,.7)', 4); }
     ctx.restore();
     if (e.stun > 0 && !e.knocked) stunStars(x, y - e.h - 12);
@@ -588,6 +707,7 @@ function drawRexPlayer(p, cam) {
   if (p.pound === 'fall') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; for (const dx of [-18, 0, 18]) { ctx.beginPath(); ctx.moveTo(cx + dx, y - p.h - 10 - Math.abs(dx)); ctx.lineTo(cx + dx, y - p.h - 50 - Math.abs(dx)); ctx.stroke(); } }
   if (p.glide) for (const sd of [-1, 1]) drawFeather(cx + sd * 30, y - p.h + 6, 1.1, sd * (1.25 + Math.sin(T * 14) * 0.12)); // spread like little wings
   ctx.save();
+  if (p.tilt) { const fy = y; ctx.translate(cx, fy); ctx.rotate(-p.tilt * 0.4); ctx.translate(-cx, -fy); } // lean along the slope
   if (p.pound === 'hover') { const a = (1 - p.poundT / MOVES.poundHover) * Math.PI * 2 * p.face; ctx.translate(cx, y - p.h / 2); ctx.rotate(a); ctx.translate(-cx, -(y - p.h / 2)); } // a quick flip before the Stampfer
   oRex(x, y, S.scale, p.ph, jaw, Object.assign({ rider: true, duck: p.duck, flip: p.face < 0, air: !p.onGround, vy: p.vy, sq: p.sq, lean, joy: !!G.done, alpha, hurt: p.inv > INV_TIME - 0.4 ? 1 : 0, fire: p.fireT > 0 }, pw === 2 ? FIRE_REX : null));
   ctx.restore();
@@ -615,6 +735,7 @@ function drawPlay() {
   drawBackdrop(cam);
   drawDecor(L, cam);
   drawGoal(L, cam);
+  drawSecretExit(L, cam);
   drawSetPieces(cam, false);
   drawItems(L, cam, true); // still rising out of their block: behind it
   drawTiles(L, cam);
@@ -633,6 +754,8 @@ function drawPlay() {
   if (G.done && G.def.outro === 'king') drawKingOutro(cam);
   drawRexPlayer(G.p, cam);
   if (G.warp) drawStump(L, G.warp.phase === 'in' ? G.warp.from : G.warp.to.wp, cam, true); // the trunk hides Rex as he slides in or out
+  drawFgBushes(L, cam);
+  drawForeground(cam);
   downHint(cam);
   drawShots(cam);
   drawRings(cam);
@@ -826,10 +949,12 @@ function drawResults() {
   panel(270, 100, 420, 330);
   txt('Geschafft!', W / 2, 150, 42, '#3b2410');
   drawAmber(W / 2 - 70, 214, 18); txt(`${G.amber} / ${G.total}`, W / 2 + 20, 216, 32, '#7a4a20');
+  if (G.bonus) txt(`+${G.bonus}`, W / 2 + 112, 216, 26, '#2e8a3a');
   const s = Math.floor(G.t), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
   txt(`Zeit ${mm}:${ss}`, W / 2 + 90, 262, 22, '#3b2410', 'center', 'normal');
   const had = (save.sparks[G.def.id] || []); G.sparks.forEach((on, i) => drawGlutfunke(W / 2 - 130 + i * 44, 262, 0.75, T + i, !(on || had[i])));
-  if (G.def.boss && G.firstWin) txt('Der Glutstein ist dein!', W / 2, 298, 22, '#c0501a');
+  if (G.secretExit) txt(G.firstSecret ? 'Geheimausgang gefunden!' : 'Geheimausgang!', W / 2, 298, 22, '#8a5cc0');
+  else if (G.def.boss && G.firstWin) txt('Der Glutstein ist dein!', W / 2, 298, 22, '#c0501a');
   else if (G.amber >= G.total) txt('Alle Bernsteine!', W / 2, 298, 22, '#2e8a3a');
   else if (G.newSparks) txt(G.newSparks === 1 ? 'Neuer Glutfunke!' : `${G.newSparks} neue Glutfunken!`, W / 2, 298, 22, '#c0501a');
   ctx.restore();

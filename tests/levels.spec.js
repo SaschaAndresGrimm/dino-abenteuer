@@ -4,7 +4,7 @@ const { openGame } = require('./helpers');
 
 test.beforeEach(async ({ page }) => { await openGame(page); });
 
-const count = 6; // keep in sync with LEVELS.length (checked below)
+const count = 7; // keep in sync with LEVELS.length (checked below)
 test('level count matches the bot loop', async ({ page }) => {
   expect(await page.evaluate(() => __game.LEVELS.length)).toBe(count);
 });
@@ -98,6 +98,10 @@ function playBot(li) {
     const gad = swBot() || fernBot();
     if (gad) { __game.input(gad); hold = 0; __game.steps(1); steps++; continue; }
     const p = g.p, ahead = p.x + p.w / 2 + 40;
+    // a hedgehog is roared at (wait until the roar is ready); a snapping fern is passed while it is down
+    const hog = g.L.enemies.find(e => e.kind === 'hog' && !e.knocked && !e.gone && e.stun <= 0 && e.x - p.x > 0 && e.x - p.x < 300);
+    const fern = g.L.enemies.find(e => e.kind === 'plant' && !e.gone && e.x - p.x > 0 && e.x - p.x < 150);
+    if (p.onGround && ((hog && g.roarCd > 0) || (fern && fern.prog > 0.05))) { __game.input({ x: 0 }); __game.steps(1); steps++; continue; }
     stuck = p.onGround && Math.abs(p.vx) < 1 ? stuck + 1 : 0;
     if (stuck > 20) { back = 40; stuck = 0; } // pressed against a wall: back off and take a run-up
     if (back > 0) { back--; __game.input({ x: -1 }); __game.steps(1); steps++; continue; }
@@ -130,9 +134,10 @@ test('the level maps are well formed: ids, one start, one goal, no stray charact
       const s = L.map.join('\n') + (L.areas || []).map(a => '\n' + a.map.join('\n')).join(''), out = [];
       if (!L.id || ids.has(L.id)) out.push(`level ${i + 1}: needs a unique id`); ids.add(L.id);
       if ((s.match(/P/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one P`);
+      if ((s.match(/R/g) || []).length > 1) out.push(`level ${i + 1}: at most one secret exit R`);
       if ((s.match(/G/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one G`);
       if (!!L.boss !== (s.match(/Z/g) || []).length > 0) out.push(`level ${i + 1}: boss levels need one Z, others none`);
-      const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9KDZyuqHVLxjXNnYWgse]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
+      const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9KDZyuqHVLxjXNnYWgsezldpR\/\\]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
       if (/^w1-/.test(L.id) && (s.match(/g/g) || []).length !== 3) out.push(`level ${i + 1}: needs 3 Glutfunken`);
       const signs = rows => rows.join('').replace(/[^iuq]/g, '').length;
       if (signs(L.map) !== (L.signs || []).length) out.push(`level ${i + 1}: ${signs(L.map)} signposts, ${(L.signs || []).length} texts`);
