@@ -3,17 +3,12 @@
 // =====================================================================
 // Backdrop
 // =====================================================================
-// Parallax layers are painted once into LP-wide canvases (seamless via ridge()) and tiled while scrolling.
-const BG_LAYERS = [ // f = horizontal parallax, fy = vertical parallax
-  { f: 0.12, fy: 0.05, paint: g => hillLayer(g, 300, 70, 1.3, '#a7d3c0', '#c9e6d6', 0) },
-  { f: 0.28, fy: 0.12, paint: g => hillLayer(g, 360, 55, 4.1, '#6fb08a', '#8cc7a0', 6) },
-  { f: 0.5, fy: 0.22, paint: g => jungleLayer(g) },
-];
+// Parallax layers (the level's look, js/looks.js) are painted once into LP-wide canvases (seamless via ridge()) and tiled while scrolling.
 let bgCache = null;
 function bgScale() { return Math.min(1.5, SC * DPR); }
-function paintLayers() {
+function paintLayers(look) {
   const k = bgScale();
-  bgCache = { k, layers: BG_LAYERS.map(Lr => { const c = document.createElement('canvas'); c.width = Math.ceil(LP * k); c.height = Math.ceil(H * k); const g = c.getContext('2d'); g.scale(k, k); const old = ctx; ctx = g; try { Lr.paint(g); } finally { ctx = old; } return c; }) };
+  bgCache = { k, id: look.id, layers: look.layers.map(Lr => { const c = document.createElement('canvas'); c.width = Math.ceil(LP * k); c.height = Math.ceil(H * k); const g = c.getContext('2d'); g.scale(k, k); const old = ctx; ctx = g; try { Lr.paint(g); } finally { ctx = old; } return c; }) };
 }
 function hillLayer(g, y0, amp, seed, col, hi, trees) {
   g.beginPath(); g.moveTo(0, H);
@@ -47,22 +42,21 @@ function palm(x, y, hgt, lean, col, dark, s = 1) {
 }
 function drawBackdrop(cam) {
   if (G.L.theme === 'cave') { drawCaveBackdrop(cam); return; }
-  const fort = G.L.theme === 'fort';
-  ctx.fillStyle = fort ? vgrad(0, H, '#6f8aa6', '#b9c9d6', '#e6ecef') : vgrad(0, H, '#4fa9e0', '#a9dcef', '#f3efc4'); ctx.fillRect(0, 0, W, H);
-  if (fort) { glow(800, 90, 150, '230,240,255', 0.35); circle(800, 90, 30, '#eef4ff'); } else { glow(800, 90, 150, '255,240,190', 0.55); circle(800, 90, 34, '#fff6d0'); }
-  for (let i = 0; i < 6; i++) { // clouds drift slowly on their own and with a little parallax
+  const fort = G.L.theme === 'fort', look = lookFor(G.def);
+  ctx.fillStyle = fort ? vgrad(0, H, '#6f8aa6', '#b9c9d6', '#e6ecef') : vgrad(0, H, ...look.sky); ctx.fillRect(0, 0, W, H);
+  if (fort) { glow(800, 90, 150, '230,240,255', 0.35); circle(800, 90, 30, '#eef4ff'); } else if (look.sun) { const su = look.sun; glow(su.x, su.y, su.r * 4.4, su.glow, su.a); circle(su.x, su.y, su.r, su.col); }
+  if (look.clouds !== false) for (let i = 0; i < 6; i++) { // clouds drift slowly on their own and with a little parallax
     const span = W + 400, x = ((hash(i * 4.4) * span - cam.x * 0.06 - T * (6 + i * 2)) % span + span) % span - 200, y = 50 + hash(i * 9.1) * 120 - cam.y * 0.04, s = 0.7 + hash(i * 2.2) * 0.6;
-    cloud(x, y, s);
+    cloud(x, y, s, look.cloudCol);
   }
-  if (!bgCache || bgCache.k !== bgScale()) paintLayers();
-  const k = bgCache.k;
-  BG_LAYERS.forEach((Lr, i) => {
+  if (!bgCache || bgCache.k !== bgScale() || bgCache.id !== look.id) paintLayers(look);
+  look.layers.forEach((Lr, i) => {
     const c = bgCache.layers[i], ox = -((cam.x * Lr.f) % LP), oy = 70 - cam.y * Lr.fy; // layers sit a bit lower; the camera range is small
     for (let x = ox; x < W; x += LP) ctx.drawImage(c, x, oy, LP, H);
-    if (oy > 0) { ctx.fillStyle = i === 2 ? '#2f6e4a' : i === 1 ? '#6fb08a' : '#a7d3c0'; ctx.fillRect(0, oy + H - 1, W, 2); }
-    void k;
+    if (oy > 0) { ctx.fillStyle = Lr.fill; ctx.fillRect(0, oy + H - 1, W, 2); }
     if (fort && i === 1) fortBackWall(cam); // the fortress walls stand between the far hills and the near jungle
   });
+  if (!fort && look.fx) drawLookFx(look.fx, cam);
   if (fort) { ctx.fillStyle = 'rgba(70,95,125,.28)'; ctx.fillRect(0, 0, W, H); drawSnow(0.5); } // Frostzahn's cold: a blue-grey veil and snow
   const frost = frostAmount(G.def); // the jungle levels get colder towards his fortress, until the first Glutstein is back
   if (frost > 0) { ctx.fillStyle = `rgba(140,180,225,${0.34 * frost})`; ctx.fillRect(0, 0, W, H); drawSnow(0.15 + 0.35 * frost); }
@@ -104,8 +98,8 @@ function drawCaveBackdrop(cam) {
     }
   }
 }
-function cloud(x, y, s) {
-  ctx.fillStyle = 'rgba(255,255,255,.88)';
+function cloud(x, y, s, col = 'rgba(255,255,255,.88)') {
+  ctx.fillStyle = col;
   for (const [dx, dy, r] of [[0, 0, 26], [28, -10, 30], [58, 0, 24], [30, 8, 26]]) { ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2); ctx.fill(); }
 }
 
@@ -131,8 +125,8 @@ function tileSprite(key, paint) {
 // open: bit 1 up, 2 right, 4 down, 8 left (neighbour is not ground)
 const CAVE_ROCK = ['#7a7088', '#655d74', '#544d62', '#453f52'];
 const FORT_STONE = ['#a19c90', '#8c877b', '#767165', '#625e54'];
-function paintGround(open, depth, v, look = '') { // look: '' jungle, 'cave', 'fort'
-  const cave = look === 'cave', fort = look === 'fort';
+function paintGround(open, depth, v, look = '', snowy = false) { // look: '' jungle, 'cave', 'fort', or a level id with its own palette (js/looks.js)
+  const cave = look === 'cave', fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground;
   const T_ = TILE, R = 12, up = open & 1, rt = open & 2, dn = open & 4, lf = open & 8;
   const shape = () => { // rounded only where two open sides meet
     const r = (a, b) => (a && b ? R : 0);
@@ -140,7 +134,7 @@ function paintGround(open, depth, v, look = '') { // look: '' jungle, 'cave', 'f
     ctx.beginPath(); ctx.moveTo(tl, 0); ctx.lineTo(T_ - tr, 0); ctx.arcTo(T_, 0, T_, tr, tr); ctx.lineTo(T_, T_ - br); ctx.arcTo(T_, T_, T_ - br, T_, br);
     ctx.lineTo(bl, T_); ctx.arcTo(0, T_, 0, T_ - bl, bl); ctx.lineTo(0, tl); ctx.arcTo(0, 0, tl, 0, tl); ctx.closePath();
   };
-  const base = (cave ? CAVE_ROCK : fort ? FORT_STONE : ['#a8703c', '#94602f', '#7f5027', '#6c4321'])[Math.min(3, depth)];
+  const base = (cave ? CAVE_ROCK : fort ? FORT_STONE : pal.dirt)[Math.min(3, depth)];
   ctx.save(); shape();
   // closed sides bleed 1 px so neighbours join without seams
   ctx.clip(); ctx.fillStyle = base; ctx.fillRect(lf ? 0 : -1, up ? 0 : -1, T_ + (lf ? 0 : 1) + (rt ? 0 : 1), T_ + (up ? 0 : 1) + (dn ? 0 : 1));
@@ -165,7 +159,8 @@ function paintGround(open, depth, v, look = '') { // look: '' jungle, 'cave', 'f
     ctx.beginPath(); ctx.moveTo(gx0, -2);
     ctx.lineTo(gx1, -2); ctx.lineTo(gx1, 10);
     for (let x = gx1; x >= gx0; x -= 8) { const d = 10 + (hash(x * 1.3 + v * 7) * 7) | 0; ctx.quadraticCurveTo(x - 2, d + 5, x - 4, 10); ctx.quadraticCurveTo(x - 6, 13, x - 8, 9); }
-    ctx.closePath(); ctx.fillStyle = cave ? vgrad(-2, 16, '#86d6b8', '#4a9a84', '#2f6e60') : fort ? vgrad(-2, 16, '#f4fbff', '#a9d4b0', '#5f9a6a') : vgrad(-2, 16, '#8fe068', '#4fb33f', '#2f8a2c'); ctx.fill(); // grass, moss in the cave, frosted moss on the fortress
+    ctx.closePath(); ctx.fillStyle = cave ? vgrad(-2, 16, '#86d6b8', '#4a9a84', '#2f6e60') : fort ? vgrad(-2, 16, '#f4fbff', '#a9d4b0', '#5f9a6a') : vgrad(-2, 16, ...pal.grass); ctx.fill(); // grass, moss in the cave, frosted moss on the fortress
+    if (snowy) { ctx.save(); ctx.clip(); ctx.fillStyle = vgrad(-3, 13, 'rgba(255,255,255,.95)', 'rgba(235,245,255,.0)'); ctx.fillRect(gx0 - 2, -4, gx1 - gx0 + 4, 20); ctx.restore(); } // Frostzahn's cold: a dusting of snow on the grass
     // outline: top edge and drips; the sides only at open ends so neighbouring caps join seamlessly
     ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(gx1, rt ? 10 : -2);
     if (rt) ctx.lineTo(gx1, -2); else ctx.moveTo(gx1, -2);
@@ -177,7 +172,11 @@ function paintGround(open, depth, v, look = '') { // look: '' jungle, 'cave', 'f
     for (let i = 0; i < 5; i++) { // blades
       const x = 4 + hash(v * 3 + i * 1.7) * 40, hgt = 5 + hash(v + i * 9.3) * 6;
       ctx.beginPath(); ctx.moveTo(x - 2.5, 0); ctx.quadraticCurveTo(x, -hgt * 0.4, x + 1, -hgt); ctx.quadraticCurveTo(x + 1, -hgt * 0.3, x + 2.5, 0); ctx.closePath();
-      ctx.fillStyle = cave ? '#5fb89a' : fort ? '#cfe8d6' : '#5fc048'; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = cave ? '#5fb89a' : fort ? '#cfe8d6' : pal.blade; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+    }
+    if (pal.flowers && !cave && !fort) for (let i = 0; i < 2; i++) { // a meadow: flowers in the grass
+      const fx = 6 + hash(v * 4.3 + i * 7.1) * 36, fy = -9 - hash(v * 2.7 + i) * 4, col = pal.flowers[(v + i * 2) % pal.flowers.length];
+      if (hash(v * 9.1 + i * 3.3 + open) < 0.55) continue; circle(fx, fy, 4.4, INK); circle(fx, fy, 3.2, col); circle(fx, fy, 1.2, '#ffd34d');
     }
   }
 }
@@ -274,6 +273,7 @@ function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && tileAt(L, tx, ty - 
 function drawTiles(L, cam) {
   const S = TILE + TPAD * 2, tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1), tx1 = Math.min(L.w - 1, Math.ceil((cam.x + W) / TILE));
   const ty0 = Math.max(0, Math.floor(cam.y / TILE) - 1), ty1 = Math.min(L.h - 1, Math.ceil((cam.y + H) / TILE));
+  const snowy = L.theme !== 'cave' && L.theme !== 'fort' && frostAmount(G.def) >= 0.3; // the grass is dusted with snow until the island thaws
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const c = L.grid[ty][tx]; if (c === ' ' || c === 'Y') continue; // Y: hidden until bumped
     if (c === 'X') { drawSwitchBlock(L.sw, tx * TILE - cam.x, ty * TILE - cam.y + bumpOffset(L, tx, ty)); continue; }
@@ -283,7 +283,7 @@ function drawTiles(L, cam) {
     const open = (same(0, -1) ? 0 : 1) | (same(1, 0) ? 0 : 2) | (same(0, 1) ? 0 : 4) | (same(-1, 0) ? 0 : 8);
     const v = ((tx * 7 + ty * 13) % 5 + 5) % 5;
     let spr;
-    if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = L.theme === 'cave' || L.theme === 'fort' ? L.theme : ''; spr = tileSprite(`g${look}${open}.${d}.${v}`, () => paintGround(open, d, v, look)); }
+    if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = L.theme === 'cave' || L.theme === 'fort' ? L.theme : LOOKS[G.def.id] ? G.def.id : ''; spr = tileSprite(`g${look}${snowy ? 'f' : ''}${open}.${d}.${v}`, () => paintGround(open, d, v, look, snowy)); }
     else if (c === 'K') spr = tileSprite(`t${open}.${v}`, () => paintTrunk(open, v, tx));
     else if (c === 'D') spr = tileSprite(`d${open & 4}`, () => paintGate(open));
     else if (c === 'S') spr = tileSprite(`s${open & 1}.${v % 3}`, () => paintStone(open, v));
@@ -304,6 +304,7 @@ function drawTiles(L, cam) {
 // Decoration, checkpoints, goal, amber
 // =====================================================================
 function drawDecor(L, cam) {
+  const pl = lookFor(G.def).plant;
   for (const d of L.decor) {
     const x = d.x - cam.x, y = d.y - cam.y; if (x < -200 || x > W + 200) continue;
     ctx.lineJoin = 'round';
@@ -311,14 +312,14 @@ function drawDecor(L, cam) {
     if (d.kind === 'bush') {
       const blobs = [[-26, -12, 18], [0, -22, 24], [24, -12, 18], [10, -8, 16], [-12, -6, 16]];
       for (const [dx, dy, r] of blobs) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r + 2.5, 0, Math.PI * 2); ctx.fillStyle = INK; ctx.fill(); }
-      for (const [dx, dy, r] of blobs) circle(x + dx, y + dy, r, '#3f9e48');
-      for (const [dx, dy, r] of blobs) circle(x + dx - r * 0.25, y + dy - r * 0.3, r * 0.55, '#5fc35a');
-      circle(x - 4, y - 30, 3, '#ff6f6f'); circle(x + 18, y - 20, 3, '#ff6f6f');
+      for (const [dx, dy, r] of blobs) circle(x + dx, y + dy, r, pl.bush[0]);
+      for (const [dx, dy, r] of blobs) circle(x + dx - r * 0.25, y + dy - r * 0.3, r * 0.55, pl.bush[1]);
+      circle(x - 4, y - 30, 3, pl.berry); circle(x + 18, y - 20, 3, pl.berry);
     } else if (d.kind === 'fern') {
       for (let i = 0; i < 5; i++) {
         const a = -Math.PI / 2 + (i - 2) * 0.45 + Math.sin(T * 1.6 + d.seed + i) * 0.04, len = 34 + (i % 2) * 8;
         ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, -9, len, 4); ctx.quadraticCurveTo(len * 0.5, 4, 0, 0);
-        ctx.fillStyle = i % 2 ? '#3f9e48' : '#58b94f'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
+        ctx.fillStyle = i % 2 ? pl.fern[0] : pl.fern[1]; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
       }
     } else if (d.kind === 'shroom') { drawShroom(x, y, d.seed);
     } else if (d.kind === 'tree') {
@@ -329,7 +330,7 @@ function drawDecor(L, cam) {
       for (let i = 0; i < 7; i++) {
         const a = -Math.PI / 2 + (i - 3) * 0.55 + Math.sin(T * 1.2 + i) * 0.03, len = 74;
         ctx.save(); ctx.translate(x + 14, y - 170); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(len * 0.5, -18, len, 22); ctx.quadraticCurveTo(len * 0.5, 6, 0, 0);
-        ctx.fillStyle = i % 2 ? '#3f9e48' : '#5fc35a'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
+        ctx.fillStyle = i % 2 ? pl.leaf[0] : pl.leaf[1]; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore();
       }
       if (!d.shaken) for (const [ax, ay] of [[0, -150], [26, -146], [-14, -158]]) drawAmber(x + 14 + ax, y + ay - 10, 7); // amber hidden in the crown
       circle(x + 8, y - 166, 7, '#7a4a20'); circle(x + 20, y - 164, 7, '#8a5a28');
