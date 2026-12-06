@@ -35,6 +35,10 @@ const STORY = {
     { who: 'kiwi', text: 'Ihr habt den Geheimausgang gefunden! Das ist die Glühwurm-Grotte.' },
     { who: 'fabio', text: 'Hier liegt ja überall Bernstein! Und Hänge zum Rutschen!' },
   ],
+  'pre:bonus2': [
+    { who: 'kiwi', text: 'Noch ein Geheimausgang! Das ist die Weka-Schatzkammer.' },
+    { who: 'fabio', text: 'Die Wekas haben hier ihren ganzen Bernstein versteckt!' },
+  ],
   'pre:w1-f': [
     { who: 'goetti', text: 'Das ist die Farn-Festung. Dort wartet Frost-Raptor Zack mit dem Glutstein.' },
     { who: 'goetti', text: 'Springt auf seinen Kopf, wenn er benommen ist!' },

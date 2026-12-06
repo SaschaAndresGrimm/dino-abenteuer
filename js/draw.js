@@ -110,8 +110,9 @@ function cloud(x, y, s, col = 'rgba(255,255,255,.88)') {
 const TPAD = 12; // sprite margin: grass blades and outlines reach past the cell
 const INK = '#2b1a0c';
 let tileCache = {}, tileK = 0;
+const tileScale = () => Math.min(3, SC * DPR); // the sprite scale; the camera snaps to its pixel grid (tileK is only set once a sprite was drawn)
 function tileSprite(key, paint) {
-  const k = Math.min(3, SC * DPR);
+  const k = tileScale();
   if (k !== tileK) { tileCache = {}; tileK = k; }
   let c = tileCache[key];
   if (!c) {
@@ -730,7 +731,7 @@ function drawRings(cam) {
   }
 }
 function drawPlay() {
-  const L = G.L, cam = { x: Math.round(G.cam.x * tileK) / (tileK || 1), y: Math.round(G.cam.y * tileK) / (tileK || 1) };
+  const L = G.L, k = tileScale() || 1, cam = { x: Math.round(G.cam.x * k) / k, y: Math.round(G.cam.y * k) / k };
   if (G.shake > 0) { cam.x += (Math.random() - 0.5) * 12 * G.shake; cam.y += (Math.random() - 0.5) * 12 * G.shake; } // roar shake (effect only)
   drawBackdrop(cam);
   drawDecor(L, cam);
@@ -845,7 +846,18 @@ function drawBossBanner() {
 function drawHud() {
   const total = G.level.amberTotal; // all areas together (main map and cave)
   rr(14, 12, 150, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
-  drawAmber(40, 34, 14); otxt(`${G.amber} / ${total}`, 104, 35, 24, '#ffe08a', 'rgba(0,0,0,.6)', 5);
+  const bump = clamp((G.bump || 0) / FLY.bump, 0, 1); // the counter pulses when a flying amber arrives
+  ctx.save(); ctx.translate(40, 34); ctx.scale(1 + 0.3 * bump, 1 + 0.3 * bump); drawAmber(0, 0, 14); ctx.restore();
+  otxt(`${G.amber} / ${total}`, 104, 35 - 2 * bump, 24, bump > 0 ? '#fff6c8' : '#ffe08a', 'rgba(0,0,0,.6)', 5);
+  if (G.chain >= 2 && !G.done) { // the stomp chain grows while Rex stays in the air
+    const k = Math.min(G.chain, 8), s = 1 + 0.05 * k;
+    rr(14, 62, 78 + 6 * k, 38, 19); ctx.fillStyle = 'rgba(255,90,60,.85)'; ctx.fill();
+    otxt(`Kette ×${G.chain}`, 14 + (78 + 6 * k) / 2, 82, 20 * s, '#fff', 'rgba(0,0,0,.55)', 4);
+  }
+  for (const f of G.fly || []) { // flying amber
+    const k = clamp(f.t / FLY.time, 0, 1), e = k * k * (3 - 2 * k), x = f.x + (FLY.hudX - f.x) * e, y = f.y + (FLY.hudY - f.y) * e - Math.sin(k * Math.PI) * 50;
+    ctx.save(); ctx.globalAlpha = 1 - 0.3 * k; glow(x, y, 20, '255,200,80', 0.5); drawAmber(x, y, 12 - 4 * k); ctx.restore();
+  }
   rr(174, 12, 22 + G.maxH * 34, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
   for (let i = 0; i < G.maxH; i++) drawHeart(202 + i * 34, 36, 1.05, i < G.hearts);
   let hx = 174 + 22 + G.maxH * 34 + 10;

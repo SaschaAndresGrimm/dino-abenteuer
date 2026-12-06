@@ -76,3 +76,44 @@ test('the map still walks the main path with left/right, and back from the side 
   });
   expect(r).toEqual({ at0: 2, right: 3, left: 2, side: 6, back: 2 });
 });
+
+test('1-4: coming down on the bounce fern throws Rex up to the high ledge and the secret exit', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.restartSave({ done: { uebung: true, 'w1-1': true, 'w1-2': true, 'w1-3': true } });
+    __game.start('w1-4'); const g = __game.G, T = 48, L = g.L, ex = L.exit2, out = { exit: !!ex };
+    const fern = L.springs[0];
+    g.p.x = fern.x; g.p.y = 9 * T; g.p.py = g.p.y; g.p.vx = 0; g.p.vy = 100; g.p.onGround = false; g.p.inv = 99; __game.input({}); // comes down on the fern from above
+    for (let i = 0; i < 400 && !g.done; i++) {
+      const dx = ex.x - g.p.x, thrown = g.p.boost; // jump stays held from the start (a double jump first, then down onto the fern: the high bounce); steer to the exit once thrown
+      __game.input({ x: thrown ? (Math.abs(dx) > 6 ? Math.sign(dx) : 0) : 0, run: true, jump: true }); __game.steps(1);
+    }
+    out.done = !!g.done; out.secretExit = g.secretExit;
+    return out;
+  });
+  expect(r.exit).toBe(true);
+  expect(r.done).toBe(true); expect(r.secretExit).toBe(true);
+});
+
+test('the second secret plate hangs off 1-4: it opens with the exit, down on the plate of 1-4 walks there', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.restartSave({ done: { uebung: true, 'w1-1': true, 'w1-2': true, 'w1-3': true, 'w1-4': true }, secret: { 'w1-4': true }, at: 4, story: { intro: true, king: true } });
+    const m = __game.map, b = MAP_NODES.findIndex(n => n.id === 'bonus2'), out = { b, open: nodeOpen(b), at0: m.at };
+    m.title = false; dlg = null; __game.steps(2);
+    __game.input({ down: true }); __game.steps(1); __game.input({}); __game.steps(120); out.side = m.at;
+    __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({}); out.level = __game.scene === 'play' ? __game.G.def.id : null;
+    return out;
+  });
+  expect(r.open).toBe(true); expect(r.at0).toBe(4); expect(r.side).toBe(r.b); expect(r.level).toBe('bonus2');
+});
+
+test('picked-up amber flies on to the counter and the counter bumps when it arrives', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.start({ name: 'Test', map: ['', '', ' P o     G', '##########'] });
+    const g = __game.G, T = 48; g.p.x = 1.5 * T; g.p.y = 3 * T; g.p.onGround = true;
+    __game.input({ x: 1 }); const out = { seen: 0, bump: 0 };
+    for (let i = 0; i < 80; i++) { __game.steps(1); out.seen = Math.max(out.seen, (g.fly || []).length); out.bump = Math.max(out.bump, g.bump || 0); }
+    out.amber = g.amber; out.left = (g.fly || []).length;
+    return out;
+  });
+  expect(r.amber).toBeGreaterThanOrEqual(1); expect(r.seen).toBeGreaterThanOrEqual(1); expect(r.bump).toBeGreaterThan(0); expect(r.left).toBe(0);
+});

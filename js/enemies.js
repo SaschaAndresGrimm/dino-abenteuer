@@ -112,7 +112,7 @@ function touchEnemy(e) {
     p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0;
     if (e.kind === 'snowball') burstSnow(e); else if (e.kind === 'snail') hideSnail(e); else knock(e, Math.sign(e.x - p.x) || 1, true);
     G.chain++; const bonus = G.chain >= 3;
-    SFX.stomp(G.chain); if (bonus) { G.amber++; SFX.amber(G.amber); }
+    SFX.stomp(G.chain); if (bonus) { G.amber++; SFX.amber(G.amber); flyAmber(e.x, e.y - e.h); }
     burst(e.x, e.y - e.h, 8, ['#fff', '#e8f4ff', '#ffe08a'], 200, 400, 6, 0.4);
     if (G.chain >= 2) pop(e.x, e.y - e.h - 20, `Kette ×${G.chain}`);
     return;
@@ -160,7 +160,7 @@ function shellStrike(e) { // a sliding shell bowls over everything it touches; t
     if (o === e || o.knocked || o.gone || !o.awake || !overlap(boxOf(e), boxOf(o))) continue;
     if (o.kind === 'plant' && o.prog < 0.3) continue;
     if (o.kind === 'snowball') burstSnow(o); else knock(o, e.slide, false);
-    const n = Math.min(SHELL.pay, ++e.shellHits); G.amber += n; SFX.stomp(n); SFX.amber(G.amber); G.freeze = Math.max(G.freeze, 0.05);
+    const n = Math.min(SHELL.pay, ++e.shellHits); G.amber += n; SFX.stomp(n); SFX.amber(G.amber); G.freeze = Math.max(G.freeze, 0.05); G.shake = Math.max(G.shake, 0.1); flyAmber(o.x, o.y - o.h);
     pop(o.x, o.y - o.h - 24, n > 1 ? `Panzer ×${n}  +${n}` : 'Panzer! +1');
     for (let i = 0; i < n; i++) G.pops.push({ kind: 'amber', x: o.x, y: o.y - o.h, vy: -480 - i * 60, t: 0.55 });
   }
@@ -263,7 +263,16 @@ function bumpOffset(L, tx, ty) { for (const b of L.bumps) if (b.tx === tx && b.t
 // an amber that jumps out of the block and spins up into the counter
 function popAmber(x, y) { G.pops.push({ kind: 'amber', x, y: y - 10, vy: -520, t: 0.55 }); }
 function pop(x, y, text) { G.pops.push({ kind: 'text', x, y, vy: -60, t: 0.9, text }); }
-function updatePops(dt) { for (const q of G.pops) { q.t -= dt; q.y += q.vy * dt; if (q.kind === 'amber') q.vy += 1500 * dt; } G.pops = G.pops.filter(q => q.t > 0); }
+// Amber that is picked up flies on to the counter in the corner (screen space; start = where it was picked up) and the counter bumps
+const FLY = { time: 0.55, bump: 0.22, hudX: 40, hudY: 34 };
+function flyAmber(wx, wy) { (G.fly = G.fly || []).push({ x: wx - G.cam.x, y: wy - G.cam.y, t: 0 }); if (G.fly.length > 24) G.fly.shift(); }
+function updateFly(dt) {
+  G.bump = Math.max(0, (G.bump || 0) - dt);
+  if (!G.fly) return;
+  for (const f of G.fly) { f.t += dt; if (f.t >= FLY.time && !f.done) { f.done = true; G.bump = FLY.bump; } }
+  G.fly = G.fly.filter(f => !f.done);
+}
+function updatePops(dt) { updateFly(dt); for (const q of G.pops) { q.t -= dt; q.y += q.vy * dt; if (q.kind === 'amber') q.vy += 1500 * dt; } G.pops = G.pops.filter(q => q.t > 0); }
 
 // =====================================================================
 // Fire breath (Chili-Schote)

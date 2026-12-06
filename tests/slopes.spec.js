@@ -108,3 +108,10 @@ test('a snowball rolls down a slope faster than on the flat', async ({ page }) =
   });
   expect(r.fast).toBeGreaterThan(r.SP * 1.5);
 });
+
+test('a level whose top left shows no tile still draws its world on the first frames (the camera must not wait for the tile cache)', async ({ page }) => {
+  await page.evaluate(() => { tileK = 0; tileCache = {}; __game.restartSave({ done: { uebung: true, 'w1-1': true, 'w1-2': true } }); __game.start('w1-3'); __game.steps(5); });
+  await page.waitForTimeout(400);
+  const px = await page.evaluate(() => { const c = document.querySelector('canvas'), g = c.getContext('2d'); const d = g.getImageData(Math.round(c.width * 0.5), Math.round(c.height * 0.93), 1, 1).data; return [d[0], d[1], d[2]]; });
+  expect(px[0], 'the ground (brown dirt) is on screen near the bottom: red beats blue').toBeGreaterThan(px[2] + 25);
+});

@@ -290,7 +290,7 @@ function pickups() {
   for (const a of L.amber) {
     if (a.got) continue;
     if (overlap(box, { x: a.x - 14, y: a.y - 14, w: 28, h: 28 })) {
-      a.got = true; G.amber++; SFX.amber(G.amber); burst(a.x, a.y, 6, ['#ffe08a', '#ffa520', '#fff'], 160, 200, 5, 0.4);
+      a.got = true; G.amber++; SFX.amber(G.amber); burst(a.x, a.y, 6, ['#ffe08a', '#ffa520', '#fff'], 160, 200, 5, 0.4); flyAmber(a.x, a.y);
     }
   }
   for (const c of L.cps) {

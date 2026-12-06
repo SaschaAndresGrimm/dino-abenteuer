@@ -58,9 +58,10 @@ attacks when starting to run).
 ## Status
 Done (all tests green, `npm test`): slopes with sliding, the foreground layer and `z` bushes, snail/shell, hedgehog and snapping fern with bot rules, taller maps with hills for 1-1, 1-2 and 1-4, crumbling ground (end of 1-1), the goal bar, the secret exit in 1-2 and the bonus plate `bonus1` with its map branch, `save.secret`.
 
+Second round: 1-3 and the fortress got hills and critters, juice (amber flies to the counter, chain pill, shell shake), a second secret exit in 1-4 with the bonus plate `bonus2`. Found and fixed on the way: the camera was pinned to (0,0) until a tile sprite had been drawn, so a level with no tile at its top left showed only sky when started first.
+
 Not done / deferred:
 - The cape power-up (dropped on purpose, see above).
-- 1-3 and the fortress did not get hills or the new critters.
-- Extra juice beyond the goal-bar freeze and pop (stomp-chain counter, amber trails) is not built.
-- Only one secret exit exists; the other levels have none yet.
+- The fortress has one small hill and a hedgehog only; 1-3 stays a canopy level with one hill at the end.
+- 1-1 and 1-3 have no secret exit.
 - Everything here is untested by a child yet: tune the numbers in `MOVES`, `SHELL`, `COLLAPSE`, `GOALBAR` after play-testing with Oli and Fabio.

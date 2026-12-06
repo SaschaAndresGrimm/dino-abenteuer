@@ -13,6 +13,7 @@ const MAP_NODES = [
   { id: 'w1-f', x: 836, y: 196, c: [780, 270], kind: 'fort', short: 'Festung' },
   // side plates: they hang off a main plate (branch = its id) and open when the secret exit of that level was found (save.secret)
   { id: 'bonus1', x: 318, y: 232, c: [340, 270], kind: 'bonus', short: '★', branch: 'w1-2' },
+  { id: 'bonus2', x: 770, y: 372, c: [770, 310], kind: 'bonus', short: '★', branch: 'w1-4' },
 ];
 const MAIN_N = MAP_NODES.filter(n => !n.branch).length; // the main path comes first in the list
 const MAP_WALK = 1.6; // nodes per second
