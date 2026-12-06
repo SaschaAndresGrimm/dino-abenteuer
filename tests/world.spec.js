@@ -31,7 +31,7 @@ test('the map: the start card, locked plates, walking and entering a level', asy
 
 test('finishing a level saves it, opens the next plate and Rex walks over on the map', async ({ page }) => {
   const r = await page.evaluate(() => {
-    __game.restartSave({ at: 1, story: { intro: true } }); __game.start('w1-1'); const g = __game.G;
+    __game.restartSave({ at: 1, story: { intro: true, king: true } }); __game.start('w1-1'); const g = __game.G;
     g.amber = 7; finishLevel(); __game.steps(5);
     const saved = { done: __game.save.done['w1-1'], best: __game.save.best['w1-1'] };
     goMap(); __game.input({}); __game.steps(200);

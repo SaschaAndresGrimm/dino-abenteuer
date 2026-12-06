@@ -44,4 +44,4 @@ Signposts can be animals: `u` is Opa Tua (tuatara) and `q` is Kiwi. They work li
 - Toolbox art (`js/gadgets.js`): planks and lifts on vines, dry branches, the bounce fern (koru under a leaf pad), switch blocks with a red/blue gem and dashed ghost outlines, Glutfunken (glowing ember stars), Frostzahn's ice cannon, the giant snowball, the icy water.
 
 ## Later (not in this step)
-Götti dialogs before the other plates, the {baby}'s secret exits, the fact card for the Dino-Buch. Done: the intro card, the frost, and the thaw after the boss (see `js/story.js`).
+the {baby}'s secret exits, the fact card for the Dino-Buch. Done (see `js/story.js`): the intro card, the frost, a first-visit card before every plate (a hint for its idea), the Krallenkönig card after 1-1 and the thaw after the boss.

@@ -13,6 +13,34 @@ const STORY = {
     { who: 'goetti', text: 'Graf Frostzahn! {oli}, {fabio}, {rex}: Holt die Glutsteine zurück. Kiwi zeigt euch den Weg.' },
     { who: 'fabio', text: 'Ich brüll ihn weg!' },
   ],
+  // before a plate, the first time Rex enters it (levelCard): a hint for the idea of the level, in the voice of a helper
+  'pre:w1-1': [
+    { who: 'kiwi', text: 'Willkommen im Kauri-Wald! Die Bäume hier sind über tausend Jahre alt.' },
+    { who: 'kiwi', text: 'Springt auf die grünen Farne: Sie federn euch ganz hoch hinauf!' },
+  ],
+  'pre:w1-2': [
+    { who: 'goetti', text: 'Vorsicht! Frostzahn hat hier Schneekanonen aufgestellt.' },
+    { who: 'chili', text: 'Die Schneebälle rollen auch über Raptoren. Das merken wir uns!' },
+  ],
+  'pre:w1-3': [
+    { who: 'kiwi', text: 'Die Baumkronen! Hier oben fahren Planken und Lifte. Wartet auf den richtigen Moment.' },
+    { who: 'chili', text: 'Und bleibt nicht auf trockenen Ästen stehen!' },
+  ],
+  'pre:w1-4': [
+    { who: 'goetti', text: 'Die Weka-Wiese. Wekas klauen Bernstein, aber sie sind ganz harmlos.' },
+    { who: 'fabio', text: 'Ich hol mir alles zurück!' },
+  ],
+  'pre:w1-f': [
+    { who: 'goetti', text: 'Das ist die Farn-Festung. Dort wartet Frost-Raptor Zack mit dem Glutstein.' },
+    { who: 'goetti', text: 'Springt auf seinen Kopf, wenn er benommen ist!' },
+    { who: 'chili', text: 'Und wenn es eng wird, brüllt {fabio}!' },
+  ],
+  // after the first win of 1-1 (the outro showed the Krallenkönig with a Glutstein)
+  king: [
+    { who: 'chili', text: 'Da! Der Krallenkönig! Er hat einen Glutstein!' },
+    { who: 'goetti', text: 'Lasst euch nicht ärgern. Ihr macht das zusammen, und ich bin da.' },
+    { who: 'fabio', text: 'Den holen wir uns auch noch!' },
+  ],
   thaw1: [
     { who: 'goetti', text: 'Ihr habt Zack besiegt und den ersten Glutstein gefunden!' },
     { who: 'goetti', text: 'Schnell, bringt ihn zum Feuerherz!' },
@@ -48,6 +76,10 @@ function glutCount() { return save.done['w1-f'] && save.story.thaw ? 1 : 0; } //
 // Dialog card
 // =====================================================================
 let dlg = null; // the open dialog: { lines, i, shown (letters), age, done }
+function levelCard(id) { // the plate's first-visit card; it plays once (also when skipped)
+  const key = 'pre:' + id; if (!STORY[key] || save.story[key]) return;
+  openDialog(key, () => { save.story[key] = true; writeSave(); });
+}
 function openDialog(key, done) {
   dlg = { lines: STORY[key], i: 0, shown: 0, age: 0, done: done || null, tick: 0 };
   announceLine();

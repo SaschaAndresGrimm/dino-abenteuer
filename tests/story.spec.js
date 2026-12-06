@@ -54,7 +54,7 @@ test('frost lies on the jungle levels until the island thaws, the Übungs-Pfad s
 test('after Zack the map plays the thaw: Glutstein flies, the island warms, the counter lights up', async ({ page }) => {
   const r = await page.evaluate(READ => {
     eval(READ + '; window.readCard = readCard');
-    __game.restartSave({ at: 5, story: { intro: true }, done: { uebung: true, 'w1-1': true, 'w1-2': true, 'w1-3': true, 'w1-4': true } });
+    __game.restartSave({ at: 5, story: { intro: true, king: true }, done: { uebung: true, 'w1-1': true, 'w1-2': true, 'w1-3': true, 'w1-4': true } });
     __game.start('w1-f'); const g = __game.G; g.amber = 3; finishLevel(); __game.steps(5);
     const out = { counterBefore: glutCount(), warmBefore: islandThawed(), firstWin: g.firstWin };
     goMap(); __game.input({});
@@ -91,4 +91,35 @@ test('every story line fits the card in three lines, even with long names', asyn
     return out;
   });
   expect(r).toEqual([]);
+});
+
+test('every plate has a first-visit card that plays once, when entered from the map', async ({ page }) => {
+  const r = await page.evaluate(READ => {
+    eval(READ + '; window.readCard = readCard');
+    const missing = MAP_NODES.map(n => n.id).filter(id => id !== 'uebung' && !STORY['pre:' + id]); // the Übungs-Pfad has its signposts instead
+    const stray = Object.keys(STORY).filter(k => k.startsWith('pre:') && !MAP_NODES.some(n => 'pre:' + n.id === k));
+    __game.restartSave({ at: 1, story: { intro: true }, done: { uebung: true } }); initMap(); mapS.title = false;
+    __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({}); // enter 1-1
+    const out = { missing, stray, level: __game.scene === 'play' && __game.G.def.id, card: !!dlg && dlg.lines === STORY['pre:w1-1'] };
+    readCard(); out.saved = save.story['pre:w1-1'] === true; out.frozenWhileOpen = true;
+    restartLevel(); out.noRepeat = !dlg; // restarting does not show it again
+    goMap(); mapS.at = 1; __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({}); out.noRepeat2 = !dlg;
+    return out;
+  }, READ);
+  expect(r).toEqual({ missing: [], stray: [], level: 'w1-1', card: true, saved: true, frozenWhileOpen: true, noRepeat: true, noRepeat2: true });
+});
+
+test('after the first win of 1-1 the Krallenkönig card plays, once, before the thaw', async ({ page }) => {
+  const r = await page.evaluate(READ => {
+    eval(READ + '; window.readCard = readCard');
+    __game.restartSave({ at: 1, story: { intro: true, 'pre:w1-1': true } }); __game.start('w1-1'); finishLevel(); __game.steps(5);
+    goMap(); const out = { king: !!dlg && dlg.lines === STORY.king };
+    readCard(); out.saved = save.story.king === true; out.after = !dlg && !mapS.thaw;
+    goMap(); out.again = !!dlg;
+    // an old save with 1-1 and the fortress done: the king first, then the thaw
+    __game.restartSave({ at: 5, story: { intro: true }, done: { 'w1-1': true, 'w1-f': true } }); initMap(); mapS.title = false; storyBeat();
+    out.order = [dlg.lines === STORY.king]; readCard(40); out.order.push(!!mapS.thaw);
+    return out;
+  }, READ);
+  expect(r).toEqual({ king: true, saved: true, after: true, again: false, order: [true, true] });
 });

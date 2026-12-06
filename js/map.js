@@ -39,9 +39,10 @@ function goMap() {
 function storeAt() { if (save.at !== mapS.at) { save.at = mapS.at; writeSave(); } }
 
 // ---------- story beats ----------
-// The next story beat that has not been seen: the intro on the first start, the thaw once Zack is beaten.
+// The next story beat that has not been seen: the intro on the first start, the Krallenkönig after 1-1, the thaw once Zack is beaten.
 function storyBeat() {
-  if (!save.story.intro) openDialog('intro', () => { save.story.intro = true; writeSave(); });
+  if (!save.story.intro) openDialog('intro', () => { save.story.intro = true; writeSave(); storyBeat(); });
+  else if (save.done['w1-1'] && !save.story.king) openDialog('king', () => { save.story.king = true; writeSave(); storyBeat(); });
   else if (save.done['w1-f'] && !save.story.thaw && !mapS.thaw) startThaw();
 }
 // The thaw: Götti talks, the Glutstein flies to the Feuerherz, a wave of warmth spreads over the island from the volcano, Götti and the others talk.
@@ -81,7 +82,7 @@ function mapStep(dir) {
 }
 function enterNode(i) {
   const li = levelIndex(MAP_NODES[i].id); if (li < 0) return;
-  SFX.click(); startLevel(li);
+  SFX.click(); startLevel(li); levelCard(MAP_NODES[i].id);
 }
 function mapConfirm() {
   if (mapS.title) { mapS.title = false; SFX.click(); storyBeat(); return; }
