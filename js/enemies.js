@@ -55,6 +55,8 @@ function updateEnemies(dt) {
       continue;
     }
     if (!e.awake) { if (Math.abs(e.x - p.x) < WAKE_DIST) e.awake = true; else continue; }
+    if (e.held) continue; // in Rex's jaws: updateCarry places it
+    if (e.thrown) { updateThrown(e, L, dt); continue; }
     const k = ENEMY[e.kind];
     e.stun = Math.max(0, e.stun - dt);
     e.tele = Math.max(0, (e.tele || 0) - dt); e.clonk = Math.max(0, (e.clonk || 0) - dt);
@@ -104,7 +106,8 @@ function touchEnemy(e) {
   const p = G.p;
   if (G.fallT > 0 || G.done) return;
   const a = { x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h }, b = { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h };
-  if (!overlap(a, b)) return;
+  if (!overlap(a, b) || e.held || e.thrown) return;
+  if (G.inp.run && !p.held && !p.duck && !p.pound && canGrab(e) && !(p.vy > 0 && p.py <= e.y - e.h + 16)) { grab(e); return; } // run held: Rex packs it
   if (e.kind === 'snail' && e.shell) { touchShell(e); return; }
   if (e.kind === 'plant') { if (e.prog < 0.3) return; if (p.sliding && Math.abs(p.vx) >= MOVES.slideKnock) { slideHit(e); return; } if (e.stun <= 0) hurt(e.x); return; } // never stompable
   if (p.sliding && Math.abs(p.vx) >= MOVES.slideKnock) { slideHit(e); return; } // Rutschen: a fast slide bowls over whatever it touches
@@ -266,12 +269,12 @@ function snailThink(e, k, dt) { // walking snail, idle shell or sliding shell
 function hideSnail(e) { e.shell = true; e.slide = 0; e.shellT = SHELL.hide; e.w = SHELL.w; e.h = SHELL.h; e.vx = 0; e.stun = 0; e.bounces = 0; e.shellHits = 0; }
 function kickShell(e, dir) { e.slide = dir; e.bounces = 0; e.shellHits = 0; e.kickCd = 0.25; SFX.kick(); burst(e.x - dir * 18, e.y - 8, 6, ['#e8d6b0', '#fff2d6'], 160, 200, 5, 0.3); }
 function shellBounce(e, wall) { // slides on in the other direction; after `bounces` walls it stops
-  SFX.bump(); e.bounces++; e.slide = e.bounces >= SHELL.bounces ? 0 : -wall; e.shellT = SHELL.hide; G.shake = Math.max(G.shake, 0.08);
+  bumpWall(e, wall); SFX.bump(); e.bounces++; e.slide = e.bounces >= SHELL.bounces ? 0 : -wall; e.shellT = SHELL.hide; G.shake = Math.max(G.shake, 0.08);
   burst(e.x + wall * 20, e.y - 14, 5, ['#fff', '#e8d6b0'], 140, 200, 5, 0.3);
 }
 function shellStrike(e) { // a sliding shell bowls over everything it touches; the nth one pays n amber
   for (const o of G.L.enemies) {
-    if (o === e || o.knocked || o.gone || !o.awake || !overlap(boxOf(e), boxOf(o))) continue;
+    if (o === e || o.knocked || o.gone || !o.awake || o.held || !overlap(boxOf(e), boxOf(o))) continue;
     if (o.kind === 'plant' && o.prog < 0.3) continue;
     if (o.kind === 'snowball') burstSnow(o); else knock(o, e.slide, false);
     const n = Math.min(SHELL.pay, ++e.shellHits); G.amber += n; SFX.stomp(n); SFX.amber(G.amber); G.freeze = Math.max(G.freeze, 0.05); G.shake = Math.max(G.shake, 0.1); flyAmber(o.x, o.y - o.h);
@@ -288,6 +291,83 @@ function touchShell(e) { // Rex meets a shell: from above he stops it or kicks i
   }
   if (e.slide || e.kickCd > 0) return;
   kickShell(e, Math.sign(e.x - p.x) || p.face); pop(e.x, e.y - e.h - 20, 'Tritt!');
+}
+// ---------- carrying (Packen und Werfen) ----------
+// Hold run and touch an idle shell or a dizzy critter: Rex takes it in his jaws (it stays dizzy for `max` s, then wriggles free;
+// a shell lets its snail out when its timer runs down). Let go of run: Rex throws it (down held: he sets it down). Whatever he
+// carries or throws knocks over the first enemy it touches (both tumble, `pay` amber); a thrown one bumps the block it flies into
+// (amber, switch, brittle) and is out when it lands. A thrown shell slides like a kicked one.
+const CARRY = { kinds: new Set(['weta', 'beetle', 'spitter', 'weka', 'snail']), max: 6, wiggle: 1.2, speed: 560, up: 170, grav: 1000, pay: 2 };
+function canGrab(e) {
+  if (e.knocked || e.gone || e.held || e.thrown || !CARRY.kinds.has(e.kind) || G.t < (e.noGrab || 0)) return false;
+  return e.kind === 'snail' ? e.shell && !e.slide : e.stun > 0;
+}
+function grab(e) {
+  const p = G.p; p.held = e; e.held = true; e.vx = 0; e.vy = 0; calmDown(e);
+  if (e.kind !== 'snail') e.stun = CARRY.max;
+  SFX.grab(); placeHeld(p); pop(e.x, e.y - e.h - 20, 'Gepackt!');
+  if (!G.carryTip) { G.carryTip = true; toast(btnText('Lass {run} los: Rex wirft es!'), '#ffe08a'); }
+}
+function placeHeld(p) { // in front of the snout, a bit below the head
+  const e = p.held; if (!e) return;
+  e.dir = p.face; e.onGround = false; e.x = p.x + p.face * (p.w / 2 + e.w * 0.5); e.y = p.y - (p.duck ? 0 : p.h * 0.22);
+}
+const bodyInWall = e => { // any solid tile inside the body's box?
+  for (let ty = Math.floor((e.y - e.h + 1) / TILE); ty <= Math.floor((e.y - 1) / TILE); ty++)
+    for (let tx = Math.floor((e.x - e.w / 2) / TILE); tx <= Math.floor((e.x + e.w / 2 - 0.01) / TILE); tx++) if (isSolid(G.L, tx, ty)) return true;
+  return false;
+};
+function updateCarry(dt, inp) { // after updatePlayer: hold, wriggle, hit, throw
+  const p = G.p, e = p.held; if (!e) return;
+  if (e.gone || e.knocked) { p.held = null; e.held = false; return; }
+  placeHeld(p);
+  if (e.kind === 'snail') e.shellT -= dt; else e.stun -= dt;
+  if ((e.kind === 'snail' ? e.shellT : e.stun) <= 0) { releaseHeld('free'); return; } // it wriggles free
+  for (const o of G.L.enemies) {
+    if (o === e || o.knocked || o.gone || !o.awake || o.held || !overlap(boxOf(e), boxOf(o)) || (o.kind === 'plant' && o.prog < 0.3)) continue;
+    p.held = null; e.held = false; whack(e, o, p.face); return;
+  }
+  if (!inp.run) releaseHeld(inp.down ? 'set' : 'throw');
+}
+function releaseHeld(mode) { // 'throw', 'set' (put down in front) or 'free' (it wriggled out, or Rex got hit)
+  const p = G.p, e = p.held; if (!e) return;
+  p.held = null; e.held = false; e.vx = 0; e.vy = 0; e.noGrab = G.t + (mode === 'free' ? 1.5 : 0.4); // no instant re-grab while run is still held
+  if (bodyInWall(e)) e.x = p.x; // the snout is in a wall: let go over Rex instead
+  if (e.kind === 'snail') e.kickCd = 0.3;
+  if (mode === 'throw') {
+    SFX.toss(); p.fireT = Math.max(p.fireT, 0.18); // the jaw snaps open
+    if (e.kind === 'snail') { kickShell(e, p.face); e.vy = -CARRY.up * 0.5; }
+    else { e.thrown = p.face; e.vx = p.face * CARRY.speed + p.vx * 0.3; e.vy = -CARRY.up; }
+  } else if (mode === 'free') {
+    if (e.kind === 'snail') e.shellT = 0.01; else { e.stun = 0.7; e.vy = -260; }
+    pop(e.x, e.y - e.h - 20, 'Entwischt!');
+  } else if (e.kind !== 'snail') e.stun = Math.max(e.stun, 1.2);
+}
+function updateThrown(e, L, dt) { // flies in a flat arc until it hits something
+  e.vy = Math.min(e.vy + CARRY.grav * dt, 900); e.ph += dt * 4;
+  const hit = moveBody(L, e, dt);
+  for (const o of L.enemies) {
+    if (o === e || o.knocked || o.gone || o.held || !overlap(boxOf(e), boxOf(o)) || (o.kind === 'plant' && o.prog < 0.3)) continue;
+    whack(e, o, e.thrown); return;
+  }
+  if (hit.wall) { bumpWall(e, hit.wall); knock(e, -hit.wall, false); }
+  else if (hit.ground || hit.head) knock(e, e.thrown, false);
+  if (e.knocked) e.thrown = 0;
+  if (e.y - e.h > L.ph + 60) e.gone = true;
+}
+function whack(e, o, dir) { // a carried or thrown thing hits an enemy: both tumble, amber
+  if (o.kind === 'snowball') burstSnow(o); else knock(o, dir, false);
+  knock(e, -dir, false); e.thrown = 0;
+  G.amber += CARRY.pay; SFX.stomp(2); SFX.amber(G.amber); G.freeze = Math.max(G.freeze, 0.06); G.shake = Math.max(G.shake, 0.12); flyAmber(o.x, o.y - o.h);
+  pop(o.x, o.y - o.h - 24, `Volltreffer! +${CARRY.pay}`); burst(o.x, o.y - o.h / 2, 10, ['#fff', '#ffe08a', '#ffa520'], 240, 300, 6, 0.45);
+}
+function bumpWall(e, wall) { // a shell or thrown critter flies into a wall: the block there gets bumped (amber, switch, a brittle block breaks)
+  const tx = Math.floor((e.x + wall * (e.w / 2 + 2)) / TILE);
+  for (let ty = Math.floor((e.y - e.h + 2) / TILE); ty <= Math.floor((e.y - 2) / TILE); ty++) {
+    const c = tileAt(G.L, tx, ty);
+    if (c === 'B') { breakBlock(tx, ty); return; }
+    if (BLOCKS[c] && c !== 'U') { hitBlock(tx, ty); return; }
+  }
 }
 // ---------- snapping fern ----------
 // Cycle: hidden (down s) -> rises (rise) -> snaps (up) -> sinks (sink). It stays down while Rex stands right next to it.
@@ -408,7 +488,7 @@ function updateShots(dt) {
     if (h.head) meltAt(h.headTx, h.headTy);
     if (h.wall) { const tx = Math.floor((s.x + h.wall * (s.w / 2 + 2)) / TILE); meltAt(tx, Math.floor((s.y - 2) / TILE)) || meltAt(tx, Math.floor((s.y - s.h + 2) / TILE)); s.t = 0; }
     for (const e of L.enemies) {
-      if (e.knocked || e.gone || !e.awake) continue;
+      if (e.knocked || e.gone || !e.awake || e.held) continue;
       if (overlap({ x: s.x - s.w / 2, y: s.y - s.h, w: s.w, h: s.h }, { x: e.x - e.w / 2, y: e.y - e.h, w: e.w, h: e.h })) { if (e.kind === 'snowball') { burstSnow(e); SFX.melt(); } else knock(e, Math.sign(s.vx) || 1, false); s.t = 0; break; }
     }
     if (s.t <= 0) burst(s.x, s.y - s.h / 2, 6, ['#ffd34d', '#ff8a20', '#fff3b0'], 120, -100, 6, 0.35);
@@ -442,6 +522,7 @@ function roar() {
     e.awake = true; e.stun = ROAR.stun; if (e.onGround && e.kind !== 'ptero' && e.kind !== 'plant' && !(e.kind === 'snail' && e.shell)) e.vy = -260;
   }
   if (G.boss) bossRoared(cx, cy);
+  if (!G.grabTip && L.enemies.some(e => canGrab(e) && e.kind !== 'snail' && Math.abs(e.x - p.x) < ROAR.reach)) { G.grabTip = true; toast(btnText('Schwindlig! Halte {run} und lauf hin: Rex packt es.'), '#ffe08a'); }
   for (const d of L.decor) {
     if (Math.abs(d.x - p.x) > ROAR.reach + 60) continue;
     d.shake = 1;

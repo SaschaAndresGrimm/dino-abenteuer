@@ -17,7 +17,7 @@ Static terrain only asks "can you reach it?". Moving and reacting terrain asks "
 ## 3. Enemies make the space interesting
 - An enemy is interesting because of **where** it stands: on a moving platform, under a spring, guarding a landing.
 - Two simple enemies in the right spots beat one tough enemy on flat ground.
-- The best enemies become tools: a snowball that knocks out a raptor, a stomp that bounces you to a high ledge.
+- The best enemies become tools: a snowball that knocks out a raptor, a stomp that bounces you to a high ledge. Rex can **carry and throw** idle shells and dizzy critters (run held), so a roar or a Stampfer stun turns the next enemy into a projectile, and a thrown shell bumps blocks and switches from the side. Place a shell or a dizzy-able critter where throwing it opens something.
 
 Enemies **think**, not just patrol: they notice Rex, announce an attack (crouch, red glow, '!') and then commit to it, which gives the player a moment to react and the level designer a rhythm. A raptor that charges, a ptero that swoops and a spitter that lobs ice need different answers than "jump over". A shield beetle asks for the Stampfer, a hedgehog for fire, a slide or a roar.
 
@@ -31,7 +31,7 @@ Shape counts as much as content: hills and slopes make the ground a place (rolli
 
 ## 5. Reward playing well
 Each level has three **medals**: no hit and no fall, all amber, all Glutfunken. They never block anything; they are what a good player comes back for.
-Speed and skill pay: a running jump that reaches a shortcut, stomp chains that pay amber, a Glutfunke at the end of a risky route. A good player moves faster and with more style than a beginner on the same level.
+Speed and skill pay: **Volldampf** (a long flat runway fills the sprint meter: faster, about one tile higher) reaches what a normal running jump cannot, a running jump that reaches a shortcut, stomp chains that pay amber, a Glutfunke at the end of a risky route. A good player moves faster and with more style than a beginner on the same level.
 
 ## 6. Rhythm and set pieces
 - Tension, then rest: a hard stretch is followed by a calm one, often with a checkpoint.

@@ -153,7 +153,7 @@ test('crumbling ground: a wave of falling columns follows Rex, a runner escapes,
     // runner
     g.p.x = 8 * T; g.p.y = 3 * T;
     __game.input({ x: 1, run: true }); for (let i = 0; i < 400 && g.p.x < 38 * T; i++) { __game.steps(1); if (g.fallT > 0) { fell = true; break; } }
-    __game.input({}); __game.steps(40);
+    __game.input({}); __game.steps(120); // a sprinting runner is far ahead of the wave
     const gone = [10, 20, 30].map(tx => __game.tile(tx, 3));
     const result = { fell, gone, x: g.p.x, on: g.set.collapse.on };
     // a walker is caught

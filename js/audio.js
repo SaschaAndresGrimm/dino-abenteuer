@@ -67,6 +67,9 @@ const SFX = {
   fire() { noise(0.18, 0.25, 1800); tone(220, 90, 0.18, 'sawtooth', 0.07); },
   melt() { noise(0.45, 0.2, 3000); tone(1200, 400, 0.3, 'sine', 0.06); },
   roar() { roarSound(); },
+  dash() { tone(260, 1040, 0.22, 'square', 0.06); tone(520, 1560, 0.18, 'triangle', 0.06, 0.08); noise(0.15, 0.1, 3200); }, // Volldampf: the meter is full
+  grab() { tone(300, 200, 0.06, 'square', 0.1); tone(180, 240, 0.08, 'triangle', 0.12, 0.04); }, // Rex snaps something up
+  toss() { tone(260, 700, 0.12, 'triangle', 0.12); noise(0.08, 0.12, 2000); },
   jump2() { tone(520, 980, 0.14, 'square', 0.07); tone(780, 1400, 0.1, 'triangle', 0.06, 0.03); },
   poundStart() { tone(600, 900, 0.1, 'triangle', 0.08); },
   pound() { noise(0.2, 0.35, 600); tone(110, 45, 0.25, 'sine', 0.3); },

@@ -13,6 +13,7 @@ test('level count matches the bot loop', async ({ page }) => {
 // while he is dizzy; everywhere else it runs right, jumps at walls, gaps and enemies and double-jumps near the apex.
 function playBot(li) {
   __game.start(li);
+  __game.SPRINT.charge = 1e9; // a beginner never fills the Volldampf meter: the main path must not need it (carrying stays on: the bot holds run)
   const g = __game.G; for (const A of g.level.areas) A.exit2 = null; // the bot plays the main path to the real goal (secret exits have their own tests)
   const T_ = __game.TILE, solid = __game.solid, stand = __game.standable; // the game's own tile rules
   let hold = 0, steps = 0, stuck = 0, back = 0;
@@ -112,7 +113,10 @@ function playBot(li) {
     const fx = Math.floor(p.x / T_), fy = Math.floor((p.y - 4) / T_);
     let k = 0; for (let j = 1; j <= 5 && !k; j++) if (tileC(fx + j, fy) === 'I') k = j;
     if (!k || !p.onGround) return null;
-    if (!p.fire) return L.bowls.length ? { x: -1, run: true } : null;
+    if (!p.fire) { // walk to the nearest fire bowl (usually behind, but Rex can land between it and the door)
+      const b = L.bowls.reduce((q, o) => !q || Math.abs(o.x - p.x) < Math.abs(q.x - p.x) ? o : q, null);
+      return b ? { x: Math.sign(b.x - p.x) || -1, run: true } : null;
+    }
     if (k > 3) return { x: 1 };
     if (fireCd <= 0 && g.shots.length < 2) { fireCd = 25; return { x: 0, fireEdge: true }; }
     return { x: 0 };

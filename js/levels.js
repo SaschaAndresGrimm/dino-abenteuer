@@ -101,7 +101,7 @@ const LEVELS = [
       'Eine hohe Wand! Spring auf den hellen Boden, drück {down} in der Luft: Stampfer! Dann kriech weiter.',
       'Ein Hügel! Halte {down} beim Runterlaufen: Rex rutscht und haut Gegner um. Igel stechen!',
       'Ein Schnappfarn! Er beisst nur, wenn er oben ist. Spring drüber, wenn er sich duckt.',
-      'Achtung, hier bricht der Boden ein! Lauf los und halte {run} gedrückt!',
+      'Achtung, hier bricht der Boden ein! Halte {run} lange gedrückt: Volldampf! Dann springst du noch weiter.',
     ],
     map: [
       '',
@@ -130,7 +130,7 @@ const LEVELS = [
     signs: [
       'Frostzahns Schneekanone! Spring über die Schneebälle oder hüpf drauf.',
       'Ein Hang! Halte {down} beim Runterlaufen: Rex rutscht. Das haut die Raptoren um!',
-      'Eine Riesenschnecke! Spring drauf: sie versteckt sich. Lauf in den Panzer: er rollt los!',
+      'Eine Riesenschnecke! Spring drauf, dann halte {run} und lauf zum Panzer: Rex packt ihn. Lass los: Wurf!',
       'Eine Feuerschale! Geh hin: Rex speit Feuer. Drück {run}, das Eistor schmilzt!',
       'Die Schneebälle werfen sogar Raptoren um! Warte auf den richtigen Moment.',
       'Hohe Wand! Drück {jump} in der Luft nochmal: Doppelsprung!',
@@ -192,7 +192,7 @@ const LEVELS = [
     id: 'w1-4', name: 'Weka-Wiese', theme: 'jungle', skills: W1_SKILLS,
     signs: [
       'Rote und blaue Blöcke! Stoss den Schalter von unten an, dann tauschen sie.',
-      'Tritt gegen den Panzer: Er rollt los und haut alle um! Jeder Treffer bringt mehr Bernstein.',
+      'Pack den Panzer mit {run} und lass los: Er rollt und haut alle um! Jeder Treffer bringt mehr Bernstein.',
       'Der Schalter liegt im Boden! Spring hoch und drück {down}: Stampfer!',
       'Ein Hüpf-Farn! Glitzert da oben etwas? Spring drauf und halte {jump} gedrückt.',
       'Ein hohler Baumstumpf! Stell dich drauf und drück {down}.',

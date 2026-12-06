@@ -637,18 +637,19 @@ function drawGlutstein(x, y, s = 1) { // a Glutstein: a faceted, glowing ember s
   ctx.strokeStyle = 'rgba(160,40,10,.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -4); ctx.lineTo(0, 20); ctx.moveTo(-13, 11); ctx.lineTo(0, -4); ctx.lineTo(13, 11); ctx.stroke();
   ctx.restore();
 }
-function drawEnemies(L, cam) {
-  for (const e of L.enemies) {
-    if (e.gone) continue;
-    const x = e.x - cam.x, y = e.y - cam.y; if (x < -120 || x > W + 120) continue;
+function drawEnemies(L, cam) { for (const e of L.enemies) if (!e.gone && !e.held) drawEnemy(e, cam); }
+function drawHeld(cam) { const e = G.p.held; if (e && !e.gone) drawEnemy(e, cam); } // in Rex's jaws: drawn after him
+function drawEnemy(e, cam) {
+  {
+    const x = e.x - cam.x, y = e.y - cam.y; if (x < -120 || x > W + 120) return;
     const tp = e.tele > 0 && !e.knocked ? clamp(1 - e.tele / ENEMY[e.kind].tele, 0, 1) : -1; // 0..1 while an attack is announced
     if (e.knocked && e.stomped) { // a stomp: flat as a pancake with crossed eyes for a moment, then a puff
-      const sp = (T - e.koAt) / 0.28; if (sp > 1) continue;
+      const sp = (T - e.koAt) / 0.28; if (sp > 1) return;
       lookAt(e, 1); ctx.save(); ctx.translate(x, y); ctx.scale(1.3 + sp * 0.25, 0.42 * (1 - sp * 0.4)); ctx.translate(-x, -y); ctx.globalAlpha = 1 - sp * sp;
       if (e.kind === 'weta') drawWeta(x, y, 1.25, e.ph, e.dir < 0); else if (e.kind === 'raptor') oRaptor(x, y, 0.5, e.ph, e.dir < 0, SNOW_RAPTOR);
       else if (e.kind === 'hog') drawHog(x, y, e.ph, e.dir < 0, false); else if (e.kind === 'beetle') drawBeetle(x, y, e.ph, e.dir < 0, false, 0); else if (e.kind === 'spitter') drawSpitter(x, y, e.ph, e.dir < 0, 0, false);
       else if (e.kind === 'weka') drawWeka(x, y, e.ph, e.dir < 0, 0, false); else if (e.kind === 'snail') drawSnail(x, y, e.ph, e.dir < 0, false, 0, false); else if (e.kind === 'ptero') oPtero(x, y - e.h / 2, 0.62, e.ph, e.dir < 0, FROST_PTERO);
-      ctx.restore(); continue;
+      ctx.restore(); return;
     }
     if (e.seenAt == null && !e.knocked && Math.abs(G.p.x - e.x) < 340 && Math.abs(G.p.y - e.y) < 300) e.seenAt = T; // the first time Rex comes close
     const np = e.seenAt != null ? clamp((T - e.seenAt) / 0.5, 0, 1) : 1, noticing = np < 1 && NOTICERS.has(e.kind) && !e.knocked && !(e.tele > 0);
@@ -657,6 +658,8 @@ function drawEnemies(L, cam) {
     const lp = e.landAt ? clamp(1 - (T - e.landAt) / 0.16, 0, 1) : 0, air = e._air ? clamp(Math.abs(e.vy) / 700, 0, 1) : 0; // stretch while hopping, squash on landing
     ctx.save();
     if (e.knocked) { ctx.translate(x, y - e.h / 2); ctx.rotate(e.spin); ctx.scale(1, -1); ctx.translate(-x, -(y - e.h / 2)); }
+    else if (e.thrown) { ctx.translate(x, y - e.h / 2); ctx.rotate(e.ph * Math.sign(e.thrown)); ctx.translate(-x, -(y - e.h / 2)); } // spins through the air
+    else if (e.held) { const wg = (e.kind === 'snail' ? e.shellT : e.stun) < CARRY.wiggle ? Math.sin(T * 40) * 0.12 : 0; ctx.translate(x, y); ctx.rotate(wg); ctx.translate(-x, -y); } // wriggles before it gets free
     else if (e.kind !== 'ptero') ell(x, y + 2, e.w * 0.45, 4, 0, 'rgba(0,0,0,.2)'); // flyers cast no ground shadow
     if (tp >= 0) glow(x, y - e.h / 2, 80, '255,70,50', 0.3 + 0.25 * Math.sin(T * 30)); // red: an attack is coming
     if (noticing) ctx.translate(0, -Math.sin(np * Math.PI) * 9); // a startled hop
@@ -761,6 +764,11 @@ function drawRexPlayer(p, cam) {
   const lean = p.skid ? -0.25 * p.face : clamp(p.vx / PHYS.run, -1, 1) * 0.08 * p.face;
   const alpha = p.inv > 0 && Math.floor(T * 16) % 2 ? 0.35 : 1, cx = x + p.face * S.back;
   if (p.pound === 'fall') { ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; for (const dx of [-18, 0, 18]) { ctx.beginPath(); ctx.moveTo(cx + dx, y - p.h - 10 - Math.abs(dx)); ctx.lineTo(cx + dx, y - p.h - 50 - Math.abs(dx)); ctx.stroke(); } }
+  if (p.sprint && Math.abs(p.vx) > PHYS.run) { // Volldampf: speed streaks and warm sparks behind Rex
+    const d = -Math.sign(p.vx); ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { const ly = y - p.h * (0.2 + i * 0.2), ph = (T * 9 + i * 0.37) % 1, lx = cx + d * (34 + ph * 50); ctx.strokeStyle = `rgba(255,${235 - i * 30},120,${0.9 * (1 - ph)})`; ctx.lineWidth = 6 - i; ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + d * (40 + i * 8), ly); ctx.stroke(); }
+    if (p.onGround && Math.random() < 0.5) burst(p.x + d * 18, p.y - 4, 1, ['#ffd34d', '#ff9a3c', '#fff3c0'], 90, 200, 4, 0.3);
+  }
   if (p.glide) for (const sd of [-1, 1]) drawFeather(cx + sd * 30, y - p.h + 6, 1.1, sd * (1.25 + Math.sin(T * 14) * 0.12)); // spread like little wings
   ctx.save();
   if (p.tilt) { const fy = y; ctx.translate(cx, fy); ctx.rotate(-p.tilt * 0.4); ctx.translate(-cx, -fy); } // lean along the slope
@@ -819,6 +827,7 @@ function drawPlay() {
   if (G.boss && G.area === 0) drawBoss(G.boss, cam);
   if (G.done && G.def.outro === 'king' && !G.secretExit) drawKingOutro(cam);
   drawRexPlayer(G.p, cam);
+  drawHeld(cam);
   if (G.warp) drawStump(L, G.warp.phase === 'in' ? G.warp.from : G.warp.to.wp, cam, true); // the trunk hides Rex as he slides in or out
   drawFgBushes(L, cam);
   drawForeground(cam);
@@ -926,6 +935,15 @@ function drawHud() {
   }
   rr(174, 12, 22 + G.maxH * 34, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
   for (let i = 0; i < G.maxH; i++) drawHeart(202 + i * 34, 36, 1.05, i < G.hearts);
+  if (G.p.dash > 0.05 && !G.done) { // the Volldampf meter: five arrows fill up, full = they flash
+    const k = G.p.dash / SPRINT.charge, full = G.p.sprint, n = 5, bx = 182;
+    rr(174, 62, 22 + G.maxH * 34, 30, 15); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill();
+    for (let i = 0; i < n; i++) {
+      const on = k >= (i + 1) / n - 0.001, ax = bx + i * 17, col = full ? (Math.floor(T * 12) % 2 ? '#fff3b0' : '#ff9a3c') : on ? '#ffd34d' : 'rgba(255,255,255,.25)';
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(ax, 69); ctx.lineTo(ax + 10, 77); ctx.lineTo(ax, 85); ctx.lineTo(ax + 5, 77); ctx.closePath(); ctx.fill();
+    }
+    if (full) glow(bx + n * 17 + 8, 77, 22, '255,170,60', 0.5 + 0.3 * Math.sin(T * 20)), drawGlutfunke(bx + n * 17 + 8, 77, 0.42, T * 3, false);
+  }
   let hx = 174 + 22 + G.maxH * 34 + 10;
   if (G.sparks.length) { rr(hx, 12, 18 + G.sparks.length * 34, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill(); G.sparks.forEach((on, i) => drawGlutfunke(hx + 26 + i * 34, 34, 0.62, T + i, !on)); hx += 28 + G.sparks.length * 34; }
   if (G.p.feather) { const fx = hx + 20; circle(fx, 34, 22, 'rgba(0,0,0,.42)'); drawFeather(fx, 36, 0.7, 0.5); }
@@ -974,7 +992,7 @@ function drawTouch() {
 // =====================================================================
 const MENU_KINDS = [['keys', 'Tastatur'], ['pad', 'Gamepad'], ['touch', 'Touch']];
 const CONTROL_ROWS = [ // move, how (button names per device from BTN_SHORT)
-  ['Laufen', '{move}'], ['Springen', '{jump}'], ['Doppelsprung', '{jump} nochmal in der Luft'], ['Rennen, Feuer spucken', '{run}'],
+  ['Laufen', '{move}'], ['Springen', '{jump}'], ['Doppelsprung', '{jump} nochmal in der Luft'], ['Rennen, Feuer spucken', '{run}'], ['Volldampf', '{run} lange halten'], ['Packen, werfen', '{run} halten, loslassen'],
   ['Brüllen ({fabio})', '{roar}'], ['Ducken, kriechen', '{down} am Boden'], ['Stampfer', '{down} in der Luft'],
   ['Durch die Brücke', '{down} + {jump}'], ['Gleiten (mit Feder)', '{jump} halten'], ['In den Baumstumpf', '{down} auf dem Stumpf'],
 ];
@@ -1014,8 +1032,8 @@ function drawMenu() {
   txt('Steuerung', W / 2, 62, 34, '#3b2410');
   MENU_KINDS.forEach(([k, label], i) => button(label, W / 2 - 270 + i * 184, 88, 172, 44, () => { m.kind = k; }, { size: 21, color: m.kind === k ? '#f4b400' : '#e8dcc0' }));
   CONTROL_ROWS.forEach(([what, how], i) => {
-    const y = 160 + i * 29;
-    if (i % 2 === 0) { ctx.fillStyle = 'rgba(120,80,30,.08)'; ctx.fillRect(160, y - 14, 640, 28); }
+    const y = 152 + i * 24;
+    if (i % 2 === 0) { ctx.fillStyle = 'rgba(120,80,30,.08)'; ctx.fillRect(160, y - 12, 640, 24); }
     fitTxt(fmt(what), 176, y, 250, 20, '#3b2410');
     fitTxt(btnText(how, m.kind, BTN_SHORT), 440, y, 350, 20, '#7a4a20', 'left', 'normal');
   });

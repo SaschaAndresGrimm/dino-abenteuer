@@ -79,3 +79,21 @@ The first round added shapes and critters; playing it still felt "rough, too sim
 Third round (move gates): the Stampfer plug in 1-1 (brittle floor in front of a tall wall, crawl corridor, shaft) and the ice door with a fire bowl `T` in 1-2. The bowl is the answer to the softlock problem (a used Chili block cannot be used twice): fire is always one touch away. The bot learned both (`plugBot`, `fireBot`).
 
 Not done: shorter levels (nothing was cut; secret exits and set pieces depend on the columns), mid-boss fights per level, any child play-testing of the new numbers (`ENEMY.*` tele/charge/dive times, `SPIT`).
+
+## Third review (December 2026): verbs
+
+The levels had shape, cast and set pieces; what still separated the game from the classics was the **verb set**. Rex could only touch
+the world with his feet (stomp, slide, Stampfer) and fire. Two verbs were added, both on the run button, so they need no new button:
+
+1. **Packen und Werfen (carry and throw).** Run held + side touch on an idle shell or a dizzy critter grabs it; letting go throws it,
+   down + letting go sets it down. Carried and thrown things knock over enemies (two tumble, amber), and a thrown thing bumps the block
+   it hits (amber, switch, brittle). This turns the roar and the Stampfer stun from "make it harmless" into "make it a weapon", and
+   makes the snail shell a real tool. Taught by the snail signs in 1-2 and 1-4 and by a one-time tip after the first roar that
+   dizzies a grabbable critter.
+2. **Volldampf (sprint meter).** Running flat out on flat ground for about a second fills a five-arrow meter; full = faster and a
+   jump about one tile higher (6 instead of 5). A skill-expression layer for every level: good players flow faster and reach
+   higher. Taught at the crumbling-ground sprint of 1-1. The main path never needs it (the bot plays without it).
+
+Next (not done): level spots that are built around these verbs (a shell that has to be carried over a pit to a switch, a sprint
+runway to a high secret), a carryable item that is not an enemy (a bounce-fern pot or a key stone), and play-testing the numbers
+(`SPRINT`, `CARRY`) with Oli.

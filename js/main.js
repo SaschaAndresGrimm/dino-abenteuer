@@ -50,7 +50,7 @@ requestAnimationFrame(frame);
 // Test hook: tests freeze the loop (manual) and drive steps with a fixed input.
 window.__game = {
   get G() { return G; }, get save() { return save; }, get scene() { return scene; }, get menu() { return menu; }, get map() { return mapS; },
-  PHYS, REX, REX_BIG, MOVES, TILE, LEVELS, ZACK, MAP_NODES, MUS, THEMES, composeTheme, musicWant, musicPump,
+  PHYS, SPRINT, CARRY, REX, REX_BIG, MOVES, TILE, LEVELS, ZACK, MAP_NODES, MUS, THEMES, composeTheme, musicWant, musicPump,
   manual(on = true) { manual = on; },
   input(o) { testOverride = o ? Object.assign({}, o) : null; },
   press() { if (testOverride) { testOverride.jump = true; testOverride.jumpEdge = true; } },

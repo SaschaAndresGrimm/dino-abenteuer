@@ -16,7 +16,7 @@ test('a stomp hides the snail, the idle shell is kicked from the side, slides, n
     snail.awake = true; g.p.x = snail.x; g.p.y = snail.y - snail.h - 80; g.p.py = g.p.y; g.p.vy = 300; g.p.onGround = false; __game.input({}); __game.steps(20);
     out.hidden = snail.shell && !snail.slide; out.hits0 = g.hits;
     // walk into the idle shell from its left: kick
-    g.p.x = snail.x - 60; g.p.y = snail.y; g.p.vy = 0; g.p.vx = 0; g.p.onGround = true; __game.input({ x: 1, run: true });
+    g.p.x = snail.x - 60; g.p.y = snail.y; g.p.vy = 0; g.p.vx = 0; g.p.onGround = true; __game.input({ x: 1 }); // walking in kicks (run held would grab it)
     for (let i = 0; i < 40 && !snail.slide; i++) __game.steps(1);
     out.kicked = snail.slide; out.hitsAfterKick = g.hits;
     __game.input({}); const a0 = g.amber; let maxHits = 0;

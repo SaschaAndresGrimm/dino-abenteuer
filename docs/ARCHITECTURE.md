@@ -27,6 +27,7 @@ Plain JavaScript in `js/*.js`, loaded by `index.html` in this order (one shared 
 - `updatePlayer` integrates speed (ground acceleration, friction, skid when reversing, air steering that keeps running momentum), then gravity and `moveBody`.
 - Jump: `PHYS.buffer` remembers a press before landing, `PHYS.coyote` allows a jump just after leaving a ledge. Take-off speed grows with horizontal speed (`runBonus`). Gravity is soft while the button is held on the way up (`gUp`), hard after release (`gCut`) and when falling (`gDown`); near the apex it softens a bit more (`hangG`).
 
+- Volldampf: `SPRINT` (a meter `p.dash` that fills while running flat out on flat ground; full = faster and a higher jump). Carry and throw: `CARRY`, `updateCarry` (called right after `updatePlayer`), `releaseHeld`, `updateThrown` in `enemies.js`.
 - Moves on top (`MOVES`, enabled by `G.skills`): one double jump per airtime (reset on landing and by a stomp), duck/crawl at `MOVES.crawl` with the hitbox at `duckH`, down + jump on a bridge (`onBridge`) sets `p.dropT` so `moveBody` ignores bridges for a moment, the Stampfer (down in the air: hover `poundHover`, then fall at `poundV`), gliding with the Feder (fall speed capped at `glideMax` while jump is held).
 
 ## Areas and tree stumps
