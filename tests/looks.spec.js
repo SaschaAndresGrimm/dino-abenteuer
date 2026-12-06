@@ -43,3 +43,11 @@ test('the grass is dusted with snow while the island is cold and bare after the 
   });
   expect(r).toEqual({ cold: true, warm: true, uebung: false });
 });
+
+test('every bonus cave has a palette of its own, the stump caves keep the default', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const ids = ['bonus1', 'bonus2', 'bonus3', 'bonus4'], key = id => JSON.stringify([CAVES[id].bg, CAVES[id].glow, CAVES[id].rock, CAVES[id].moss]);
+    return { distinct: new Set(ids.map(key)).size, own: ids.every(id => CAVES[id] && caveFor({ id }) === CAVES[id]), fallback: caveFor({ id: 'w1-4' }) === CAVES.default && caveFor(null) === CAVES.default, whole: ids.concat('default').every(id => ['bg', 'teeth', 'glow', 'rock', 'moss', 'blade'].every(k => CAVES[id][k])) };
+  });
+  expect(r).toEqual({ distinct: 4, own: true, fallback: true, whole: true });
+});

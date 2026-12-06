@@ -83,7 +83,7 @@ function slopeY(c, tx, ty, x) { const u = Math.min(TILE, Math.max(0, x - tx * TI
 function slopeFloor(L, x, y, stick = 0) {
   const tx = Math.floor(x / TILE); let best = null, kind = 0;
   for (let ty = Math.floor((y - 1) / TILE) - 1; ty <= Math.floor((y + stick) / TILE); ty++) {
-    const c = tileAt(L, tx, ty); if (!SLOPE[c] || (ty + 1) * TILE < y - 20) continue; // the feet may be a hair below the tile (on the ground at its foot)
+    const c = tileAt(L, tx, ty); if (!SLOPE[c] || (ty + 1) * TILE < y - MOVES.slopeReach) continue; // the feet may be a hair below the tile (on the ground at its foot)
     const s = slopeY(c, tx, ty, x);
     if (s <= y + stick && (best === null || s < best)) { best = s; kind = c === '/' ? 1 : -1; }
   }
@@ -99,7 +99,8 @@ function moveBody(L, b, dt, dropThrough = false) {
   const x0 = b.x; b.x += b.vx * dt;
   // on a slope the leading edge of the body is already inside the plateau or wall the slope runs into: ignore the lowest bit
   const onSlope = !!(slopeFloor(L, x0, b.y + 1) || slopeFloor(L, b.x, b.y + 1));
-  let top = b.y - b.h, bot = b.y - 0.01 - (onSlope ? b.w / 2 + Math.abs(b.vx) * dt + 3 : 0);
+  let top = b.y - b.h, bot = b.y - 0.01 - (onSlope ? b.w / 2 + Math.abs(b.vx) * dt + MOVES.slopeWall : 0);
+  if (bot < top) bot = top + 0.01; // a low body (a shell) keeps at least its top row
   const r0 = Math.floor(top / TILE), r1 = Math.floor(bot / TILE);
   if (b.vx > 0) {
     const tx = Math.floor((b.x + b.w / 2) / TILE);
@@ -119,7 +120,7 @@ function moveBody(L, b, dt, dropThrough = false) {
     for (let tx = c0; tx <= c1; tx++) {
       if (isSolid(L, tx, ty) || (!dropThrough && isOneWay(L, tx, ty) && prevBot <= surf + 0.5)) { b.y = surf; b.vy = 0; res.ground = true; break; }
     }
-    const stick = b.onGround ? Math.abs(b.vx) * dt + 6 : 0, sl = slopeFloor(L, b.x, y1, stick);
+    const stick = b.onGround ? Math.abs(b.vx) * dt + MOVES.slopeStick : 0, sl = slopeFloor(L, b.x, y1, stick);
     if (sl && (!res.ground || b.onGround || sl.y < b.y)) { b.y = sl.y; b.vy = 0; res.ground = true; } // the slope under the centre wins, also when the back foot still stands on the plateau
     if (sl && res.ground && Math.abs(b.y - sl.y) < 0.01) b.slope = sl.kind; // standing on a slope: +1 climbs to the right, -1 to the left
   } else {

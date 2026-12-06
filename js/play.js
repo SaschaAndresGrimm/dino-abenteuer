@@ -33,6 +33,11 @@ const MOVES = {
   slideAcc: 1500,   // px/s²: ducking on a slope slides Rex downhill (Rutschen)
   slideMax: 620,    // top speed of the slide (faster than running)
   slideKnock: 300,  // sliding at least this fast knocks over the ground enemies Rex touches
+  slideDust: 200,   // sliding faster than this kicks up dust
+  slideTurn: 40,    // sliding faster than this turns Rex to face the way he slides
+  slopeStick: 6,    // px: a body that walks downhill is pulled down onto the slope (plus its step length) so it does not hop
+  slopeReach: 20,   // px: feet this far below a slope tile still count as standing on it (at the foot of the slope)
+  slopeWall: 3,     // px: on a slope the wall check also skips this much more of the body's lowest part
 };
 const FALL_RESPAWN = 0.9; // s between falling out (or running out of hearts) and respawning
 const MAX_HEARTS = 3, INV_TIME = 1.6, GROW_FREEZE = 0.5; // never hard-code a heart count: use G.maxH
@@ -73,7 +78,7 @@ function updatePlayer(p, dt, inp, L) {
   if (p.pound) { p.vx = 0; }
   else if (p.sliding) {
     p.skid = false; p.vx = clamp(p.vx - p.slope * MOVES.slideAcc * dt, -MOVES.slideMax, MOVES.slideMax);
-    if (Math.abs(p.vx) > 200 && Math.random() < 0.5) dust(p.x - Math.sign(p.vx) * 14, p.y, 1);
+    if (Math.abs(p.vx) > MOVES.slideDust && Math.random() < 0.5) dust(p.x - Math.sign(p.vx) * 14, p.y, 1);
   }
   else if (p.onGround) {
     if (dir && Math.sign(p.vx) === -dir && Math.abs(p.vx) > 30) { // skid to turn around
@@ -90,7 +95,7 @@ function updatePlayer(p, dt, inp, L) {
     if (dir) { const lim = Math.max(top, Math.abs(p.vx)); p.vx = clamp(p.vx + dir * PHYS.airAcc * dt, -lim, lim); } // keep running momentum in the air
     else p.vx = approach(p.vx, 0, PHYS.airDec * dt);
   }
-  if (p.sliding && Math.abs(p.vx) > 40) p.face = Math.sign(p.vx); else if (dir && !p.pound) p.face = dir;
+  if (p.sliding && Math.abs(p.vx) > MOVES.slideTurn) p.face = Math.sign(p.vx); else if (dir && !p.pound) p.face = dir;
 
   // jump: buffered press + coyote time; down + jump on a bridge drops through; in the air a second press is the double jump
   p.buf = inp.jumpPressed ? PHYS.buffer : Math.max(0, p.buf - dt);
@@ -253,7 +258,8 @@ function stepPlay(dt, raw) {
 
   if (G.done) { // walk into the goal gate, then show the results
     G.done += dt;
-    updatePlayer(p, dt, { x: L.goal && p.x < L.goal.x + 30 ? 1 : 0, run: false, jump: false, jumpPressed: false }, L);
+    const gate = G.secretExit ? L.exit2 : L.goal; // walk on into the gate that was taken
+    updatePlayer(p, dt, { x: gate && p.x < gate.x + 30 ? 1 : 0, run: false, jump: false, jumpPressed: false }, L);
   } else if (G.fallT > 0) {
     G.fallT -= dt;
     if (G.fallT <= 0) respawn();
@@ -350,7 +356,7 @@ function powerFire() { // the Chili-Schote: big and fire in one go
 
 // The results card waits for an outro (1-1: the Krallenkönig runs off with a Glutstein)
 const OUTRO = { in: [0.3, 0.9], talk: 3.6, out: 4.3 };
-function resultsAt() { return G.def.outro ? OUTRO.out + 0.2 : 1.4; }
+function resultsAt() { return G.def.outro && !G.secretExit ? OUTRO.out + 0.2 : 1.4; } // the outro belongs to the main goal
 function finishLevel(secret = false) {
   const p = G.p, gate = secret ? G.L.exit2 : G.L.goal;
   G.done = 0.0001; G.secretExit = secret; SFX.goal();

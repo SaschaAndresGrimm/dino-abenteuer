@@ -62,3 +62,16 @@ test('the game starts and draws without errors, also with the touch controls', a
   await page.waitForTimeout(200);
   expect(errors).toEqual([]);
 });
+
+test('every level draws on real frames from several spots without errors (backdrops, tiles, set pieces, critters)', async ({ page }) => {
+  const errors = await openGame(page);
+  const n = await page.evaluate(() => __game.LEVELS.length);
+  for (let li = 0; li < n; li++) {
+    await page.evaluate(li => { __game.restartSave({ done: { uebung: true, 'w1-1': true } }); __game.start(li); __game.steps(5); }, li);
+    for (const f of [0.1, 0.5, 0.9]) { // the start, the middle and the end of the level
+      await page.evaluate(f => { const g = __game.G, T = 48, x = Math.round(g.L.w * f) * T; g.p.x = Math.min(x, g.L.pw - 3 * T); g.p.inv = 99; __game.input({}); __game.steps(30); }, f);
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); // two real frames
+    }
+  }
+  expect(errors).toEqual([]);
+});

@@ -198,4 +198,13 @@ const LOOKS = {
   },
 };
 for (const k in LOOKS) LOOKS[k].id = k;
+// Cave palettes: the stump caves use `default`; every bonus level is a cave of its own (backdrop gradient, rock teeth, glow-worm colour, rock, moss).
+const CAVES = {
+  default: { bg: ['#141a2c', '#1d2438', '#121624'], teeth: ['#252c43', '#2d3550'], glow: '120,230,255', rock: ['#7a7088', '#655d74', '#544d62', '#453f52'], moss: ['#86d6b8', '#4a9a84', '#2f6e60'], blade: '#5fb89a' },
+  bonus1: { bg: ['#10202c', '#183040', '#0d1a24'], teeth: ['#1f3446', '#28435a'], glow: '110,240,210', rock: ['#6f8590', '#5b707c', '#4a5e69', '#3b4d57'], moss: ['#9ff0d0', '#4fb89a', '#2f7a68'], blade: '#6fd4b4' }, // Glühwurm-Grotte: teal
+  bonus2: { bg: ['#2a1a14', '#3a2418', '#1e120e'], teeth: ['#42281c', '#553520'], glow: '255,200,90', rock: ['#9a7a62', '#826450', '#6c5242', '#58423a'], moss: ['#f0dc84', '#c0a844', '#80702a'], blade: '#d8c464' }, // Weka-Schatzkammer: warm gold
+  bonus3: { bg: ['#10241c', '#183428', '#0e1c16'], teeth: ['#1f3a2c', '#2a4c3a'], glow: '160,255,150', rock: ['#76866c', '#627358', '#506046', '#40503a'], moss: ['#b4f08c', '#6cc84c', '#3e8a30'], blade: '#8ae060' }, // Hüpf-Höhle: fern green
+  bonus4: { bg: ['#1e1630', '#2a2044', '#150f24'], teeth: ['#2e2450', '#3a2e62'], glow: '215,160,255', rock: ['#8478a0', '#6e6488', '#5a5272', '#48425e'], moss: ['#d4b8ff', '#9672d8', '#5f419c'], blade: '#b490f0' }, // Lianen-Grotte: violet
+};
+const caveFor = def => CAVES[def && def.id] || CAVES.default;
 function lookFor(def) { return (def && LOOKS[def.id]) || LOOKS.default; }

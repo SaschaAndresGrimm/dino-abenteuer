@@ -52,7 +52,7 @@ test('finishing through the secret exit saves it; the side plate on the map open
     out.done = !!g.done; out.secretExit = g.secretExit; out.saved = [__game.save.secret['w1-2'], __game.save.done['w1-2']];
     goMap(); __game.map.title = false; dlg = null; const b = MAP_NODES.findIndex(n => n.id === 'bonus1');
     out.after = nodeOpen(b); out.at = __game.map.at; out.unlock = __game.map.unlock;
-    __game.steps(120); __game.input({ down: true }); __game.steps(1); __game.input({}); __game.steps(120);
+    __game.steps(20); __game.input({ down: true }); __game.steps(1); __game.input({}); __game.steps(120); // down right away: Rex walks onto the secret plate instead of waiting for the walk to the next plate
     out.walked = __game.map.at === b;
     __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({});
     out.level = __game.scene === 'play' ? __game.G.def.id : null;
@@ -179,4 +179,27 @@ test('1-1 and 1-3 hang their secret plates off the main path: they open with the
   });
   expect(r.bonus3).toEqual({ open: true, onPlate: true, level: 'bonus3' });
   expect(r.bonus4).toEqual({ open: true, onPlate: true, level: 'bonus4' });
+});
+
+test('a first win through the secret exit pops the side plate first, then the next main plate, and Rex walks over to it', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.restartSave({}); __game.start('w1-1'); const g = __game.G, ex = g.L.exit2;
+    g.p.x = ex.x; g.p.y = ex.y; g.p.py = ex.y; g.p.vy = 0; g.p.onGround = true; __game.input({}); __game.steps(2);
+    const out = { done: !!g.done, secret: g.secretExit, first: g.firstWin && g.firstSecret };
+    goMap(); __game.map.title = false; dlg = null;
+    const side = MAP_NODES.findIndex(n => n.id === 'bonus3'), m = __game.map; out.first_unlock = m.unlock === side; out.next = m.unlockNext;
+    __game.steps(60 * 1.4); out.second_unlock = m.unlock; // the main plate follows
+    __game.steps(60 * 2.5); out.at = m.at;
+    return out;
+  });
+  expect(r).toMatchObject({ done: true, secret: true, first: true, first_unlock: true, next: 2, second_unlock: 2, at: 2 });
+});
+
+test('the secret exit of 1-1 skips the king outro: the results card comes at the normal time', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.restartSave({}); __game.start('w1-1'); const g = __game.G, ex = g.L.exit2;
+    g.p.x = ex.x; g.p.y = ex.y; g.p.py = ex.y; g.p.vy = 0; g.p.onGround = true; __game.input({}); __game.steps(2);
+    return { at: resultsAt(), secret: g.secretExit, x0: g.p.x, x1: (__game.steps(60), g.p.x) };
+  });
+  expect(r.secret).toBe(true); expect(r.at).toBeLessThan(2); expect(Math.abs(r.x1 - r.x0)).toBeLessThan(120); // he walks into the gate at most, not across the level
 });

@@ -47,8 +47,12 @@ function goMap() {
   scene = 'map'; menu = null; toasts = []; parts = [];
   mapS.title = false; mapS.walk = null; mapS.go = false; mapS.prevJump = true;
   if (i >= 0) mapS.at = i;
+  mapS.unlockNext = -1;
   if (won && i >= 0 && i + 1 < MAIN_N && nodeOpen(i + 1)) { mapS.unlock = i + 1; mapS.unlockT = 0; SFX.sprout(); }
-  if (G && G.secretExit && G.firstSecret) { const b = MAP_NODES.findIndex(n => n.branch === G.def.id); if (b >= 0) { mapS.unlock = b; mapS.unlockT = 0; SFX.sprout(); toast('Ein Geheimpfad!', '#d9b8ff'); } }
+  if (G && G.secretExit && G.firstSecret) { // the secret path pops open first; the next main plate follows (and Rex walks over)
+    const b = MAP_NODES.findIndex(n => n.branch === G.def.id);
+    if (b >= 0) { mapS.unlockNext = mapS.unlock; mapS.unlock = b; mapS.unlockT = 0; SFX.sprout(); toast('Ein Geheimpfad!', '#d9b8ff'); }
+  }
   storeAt();
   storyBeat();
 }
@@ -118,10 +122,11 @@ function mapTap(p) {
 }
 function stepMap(dt, raw) {
   const jumpEdge = raw.jumpEdge || (raw.jump && !mapS.prevJump); mapS.prevJump = raw.jump;
+  const downEdge = raw.down && !mapS.prevDown; mapS.prevDown = !!raw.down; // tracked every frame, also while a card or the menu is open
   if (mapS.thaw) { stepThaw(dt); return; }
   if (menu) { if (raw.pause) closeMenu(); else stepMenu(raw); return; }
   if (raw.pause && !mapS.title) { openMenu(); return; }
-  if (mapS.unlock >= 0) { mapS.unlockT += dt; if (mapS.unlockT > 0.7 && !mapS.walk && mapS.unlock < MAIN_N && mapS.at === mapS.unlock - 1) { mapS.target = mapS.unlock; } if (mapS.unlockT > 1.6) mapS.unlock = -1; }
+  if (mapS.unlock >= 0) { mapS.unlockT += dt; if (mapS.unlockT > 0.7 && !mapS.walk && mapS.unlock < MAIN_N && mapS.at === mapS.unlock - 1) { mapS.target = mapS.unlock; } if (mapS.unlock >= MAIN_N && mapS.unlockNext >= 0 && mapS.unlockT > 1.2) { mapS.unlock = mapS.unlockNext; mapS.unlockNext = -1; mapS.unlockT = 0; SFX.sprout(); } else if (mapS.unlockT > 1.6) mapS.unlock = -1; }
   if (mapS.title) { if (jumpEdge) mapConfirm(); mapS.prevX = raw.x; return; }
   const w = mapS.walk;
   if (w) {
@@ -130,7 +135,6 @@ function stepMap(dt, raw) {
   }
   if (!mapS.walk && mapS.target != null && mapS.target !== mapS.at) { if (!mapGoTo(nextToward(mapS.at, mapS.target))) { mapS.target = null; mapS.go = false; } }
   else if (!mapS.walk && mapS.target === mapS.at) { mapS.target = null; mapS.go = false; }
-  const downEdge = raw.down && !mapS.prevDown; mapS.prevDown = !!raw.down;
   if (!mapS.walk && downEdge) { // down: onto the secret side plate of this plate, or back from it
     const b = sidePlateOf(mapS.at); mapS.target = null; mapS.go = false;
     if (MAP_NODES[mapS.at].branch) mapGoTo(branchParent(mapS.at)); else if (b >= 0) mapGoTo(b);

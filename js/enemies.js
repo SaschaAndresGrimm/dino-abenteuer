@@ -143,9 +143,10 @@ function wekaGrab(e) { // the weka touches Rex from the side: steal, or bump him
 }
 // ---------- snail and shell ----------
 function snailThink(e, k, dt) { // walking snail, idle shell or sliding shell
+  e.kickCd = Math.max(0, (e.kickCd || 0) - dt);
   if (e.shell) {
     if (e.slide) { e.vx = e.slide * SHELL.speed; e.stun = 0; }
-    else { e.vx = 0; e.shellT -= dt; if (e.shellT <= 0) { e.shell = false; e.w = k.w; e.h = k.h; e.y -= 2; } } // the snail comes out again
+    else { e.vx = 0; e.shellT -= dt; if (e.shellT <= 0) { e.shell = false; e.w = k.w; e.h = k.h; } } // the snail comes out again
   } else if (e.stun) e.vx = 0;
   else { if (e.onGround && (!groundAhead(G.L, e, e.dir) || wallAhead(G.L, e, e.dir))) e.dir = -e.dir; e.vx = e.dir * k.speed; }
 }
@@ -167,7 +168,6 @@ function shellStrike(e) { // a sliding shell bowls over everything it touches; t
 }
 function touchShell(e) { // Rex meets a shell: from above he stops it or kicks it; from the side he kicks an idle one; a sliding one never hurts
   const p = G.p, stomp = p.vy > 0 && p.py <= e.y - e.h + 16;
-  e.kickCd = Math.max(0, (e.kickCd || 0) - DT);
   if (stomp) {
     p.y = e.y - e.h; p.vy = -(G.inp.jump ? STOMP_BOUNCE_HELD : STOMP_BOUNCE); p.jumping = G.inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0;
     if (e.slide) { e.slide = 0; e.shellT = SHELL.hide; SFX.stomp(1); } else kickShell(e, Math.sign(e.x - p.x) || p.face);
