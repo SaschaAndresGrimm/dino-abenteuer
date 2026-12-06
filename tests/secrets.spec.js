@@ -117,3 +117,66 @@ test('picked-up amber flies on to the counter and the counter bumps when it arri
   });
   expect(r.amber).toBeGreaterThanOrEqual(1); expect(r.seen).toBeGreaterThanOrEqual(1); expect(r.bump).toBeGreaterThan(0); expect(r.left).toBe(0);
 });
+
+test('1-1: two bounce ferns on top of each other throw Rex to the high ledge and the secret exit', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.restartSave({});
+    __game.start('w1-1'); const g = __game.G, T = 48, L = g.L, ex = L.exit2, out = { exit: !!ex };
+    const ferns = L.springs.filter(s => Math.abs(s.x - ex.x) < 12 * T).sort((a, b) => a.y - b.y); // the high one first
+    const f2 = ferns[0], f1 = ferns[ferns.length - 1]; out.ferns = ferns.length;
+    g.p.x = f1.x; g.p.y = f1.y - 5 * T; g.p.py = g.p.y; g.p.vx = 0; g.p.vy = 100; g.p.onGround = false; g.p.inv = 99; __game.input({});
+    let boosts = 0, was = false, lastBoost = -99, hopped = false;
+    for (let i = 0; i < 900 && !g.done; i++) {
+      if (g.p.boost && !was) { boosts++; lastBoost = i; } was = g.p.boost;
+      let x = 0, jump = true; // jump stays held from the start (a double jump first, then down onto the fern: the high bounce)
+      if (boosts === 0) x = 0;
+      else if (boosts === 1) { // thrown by the first fern: steer to the second one; on the rock walk onto it and hop (jump still held)
+        const dx = f2.x - g.p.x, e = dx - g.p.vx * 0.3; x = Math.abs(e) > 8 ? Math.sign(e) : 0; // steer with a little look-ahead: the air does not stop him at once
+        if (g.p.onGround) { jump = Math.abs(dx) <= 10; if (jump && !hopped) { hopped = true; __game.input({ x: 0, jump: false }); __game.steps(2); __game.press(); } }
+      } else { const e = ex.x - g.p.x - g.p.vx * 0.3; x = Math.abs(e) > 8 ? Math.sign(e) : 0; }
+      __game.input({ x, run: false, jump }); __game.steps(1);
+    }
+    out.boosts = boosts; out.done = !!g.done; out.secretExit = g.secretExit;
+    return out;
+  });
+  expect(r.exit).toBe(true); expect(r.ferns).toBeGreaterThanOrEqual(2);
+  expect(r.done).toBe(true); expect(r.secretExit).toBe(true);
+});
+
+test('1-3: the lift next to the shelf carries Rex up to the rock with the secret exit', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.restartSave({});
+    __game.start('w1-3'); const g = __game.G, T = 48, L = g.L, ex = L.exit2, out = { exit: !!ex };
+    const lift = L.plats.filter(p => p.kind === 'V').sort((a, b) => Math.abs(a.x - ex.x) - Math.abs(b.x - ex.x))[0];
+    g.p.x = lift.x + lift.w / 2; g.p.y = lift.y; g.p.py = g.p.y; g.p.vx = 0; g.p.vy = 0; g.p.onGround = true; g.p.inv = 99; __game.input({}); __game.steps(2);
+    let top = lift.y; // ride up, then step right and jump on the rock
+    for (let i = 0; i < 900 && !g.done; i++) {
+      const up = lift.y <= lift.y0 - 6.5 * T; top = Math.min(top, lift.y);
+      __game.input({ x: up || !g.p.onGround ? 1 : 0, run: true, jump: false });
+      if (up && g.p.onGround) { __game.input({ x: 1, run: true, jump: true }); __game.press(); }
+      __game.steps(1);
+    }
+    out.done = !!g.done; out.secretExit = g.secretExit; out.rise = (lift.y0 - top) / T;
+    return out;
+  });
+  expect(r.exit).toBe(true); expect(r.rise).toBeGreaterThan(6);
+  expect(r.done).toBe(true); expect(r.secretExit).toBe(true);
+});
+
+test('1-1 and 1-3 hang their secret plates off the main path: they open with the exit and the map walks there with down', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = {};
+    for (const [par, id, at] of [['w1-1', 'bonus3', 1], ['w1-3', 'bonus4', 3]]) {
+      const done = {}; for (let i = 0; i <= at; i++) done[MAP_NODES[i].id] = true;
+      __game.restartSave({ done, secret: { [par]: true }, at, story: { intro: true, king: true } });
+      const m = __game.map, b = MAP_NODES.findIndex(n => n.id === id); m.title = false; dlg = null; __game.steps(2);
+      __game.input({ down: true }); __game.steps(1); __game.input({}); __game.steps(150);
+      const res = { open: nodeOpen(b), onPlate: m.at === b };
+      __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({}); res.level = __game.scene === 'play' ? __game.G.def.id : null;
+      out[id] = res;
+    }
+    return out;
+  });
+  expect(r.bonus3).toEqual({ open: true, onPlate: true, level: 'bonus3' });
+  expect(r.bonus4).toEqual({ open: true, onPlate: true, level: 'bonus4' });
+});

@@ -4,7 +4,7 @@ const { openGame } = require('./helpers');
 
 test.beforeEach(async ({ page }) => { await openGame(page); });
 
-const count = 8; // keep in sync with LEVELS.length (checked below)
+const count = 10; // keep in sync with LEVELS.length (checked below)
 test('level count matches the bot loop', async ({ page }) => {
   expect(await page.evaluate(() => __game.LEVELS.length)).toBe(count);
 });

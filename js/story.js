@@ -39,6 +39,14 @@ const STORY = {
     { who: 'kiwi', text: 'Noch ein Geheimausgang! Das ist die Weka-Schatzkammer.' },
     { who: 'fabio', text: 'Die Wekas haben hier ihren ganzen Bernstein versteckt!' },
   ],
+  'pre:bonus3': [
+    { who: 'kiwi', text: 'Der Geheimausgang im Kauri-Wald! Das ist die Hüpf-Höhle.' },
+    { who: 'fabio', text: 'Farne, Farne, Farne! Los, hüpfen!' },
+  ],
+  'pre:bonus4': [
+    { who: 'kiwi', text: 'Der Geheimlift in den Baumkronen! Das ist die Lianen-Grotte.' },
+    { who: 'fabio', text: 'Wackelige Bretter. Ich halte mich fest!' },
+  ],
   'pre:w1-f': [
     { who: 'goetti', text: 'Das ist die Farn-Festung. Dort wartet Frost-Raptor Zack mit dem Glutstein.' },
     { who: 'goetti', text: 'Springt auf seinen Kopf, wenn er benommen ist!' },

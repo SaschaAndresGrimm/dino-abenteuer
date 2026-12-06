@@ -60,8 +60,10 @@ Done (all tests green, `npm test`): slopes with sliding, the foreground layer an
 
 Second round: 1-3 and the fortress got hills and critters, juice (amber flies to the counter, chain pill, shell shake), a second secret exit in 1-4 with the bonus plate `bonus2`. Found and fixed on the way: the camera was pinned to (0,0) until a tile sprite had been drawn, so a level with no tile at its top left showed only sky when started first.
 
+Third round: secret exits in 1-1 (two stacked ferns) and 1-3 (a lift) with the bonus plates `bonus3` (Hüpf-Höhle) and `bonus4` (Lianen-Grotte); a snapping fern in the fortress corridor. My earlier claim that the bot could not pass a fern "next to a pit" was wrong: the corridor end is only a drop to the flooded floor. The real cause was the bot's tower entry (see CLAUDE.md, Testing pitfalls), so the bot was left as it is and the fern was moved off the corridor lip.
+
 Not done / deferred:
 - The cape power-up (dropped on purpose, see above).
-- The fortress has one small hill and a hedgehog only; 1-3 stays a canopy level with one hill at the end.
-- 1-1 and 1-3 have no secret exit.
+- The fortress has one small hill, a hedgehog and a fern only; 1-3 stays a canopy level with one hill at the end.
+- The fortress has no secret exit (its boss fight is the finale).
 - Everything here is untested by a child yet: tune the numbers in `MOVES`, `SHELL`, `COLLAPSE`, `GOALBAR` after play-testing with Oli and Fabio.
