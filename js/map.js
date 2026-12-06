@@ -19,7 +19,7 @@ const MAP_NODES = [
 ];
 const MAIN_N = MAP_NODES.filter(n => !n.branch).length; // the main path comes first in the list
 const MAP_WALK = 1.6; // nodes per second
-let mapS = { at: 0, walk: null, title: true, prevX: 0, prevJump: true, go: false, unlock: -1, unlockT: 0, thaw: null };
+let mapS = { at: 0, walk: null, title: true, titleT: 0, prevX: 0, prevJump: true, go: false, unlock: -1, unlockT: 0, thaw: null };
 
 function levelIndex(id) { return LEVELS.findIndex(l => l.id === id); }
 function nodeOpen(i) { const n = MAP_NODES[i]; if (n.branch) return !!save.secret[n.branch]; return i <= 1 || !!save.done[MAP_NODES[i - 1].id]; }
@@ -38,7 +38,7 @@ const levelAmberTotal = id => levelStats(id).amber, levelSparkTotal = id => leve
 
 function initMap() {
   scene = 'map'; menu = null;
-  mapS = { at: clamp(save.at | 0, 0, MAP_NODES.length - 1), walk: null, title: true, prevX: 0, prevJump: true, go: false, unlock: -1, unlockT: 0, thaw: null };
+  mapS = { at: clamp(save.at | 0, 0, MAP_NODES.length - 1), walk: null, title: true, titleT: 0, prevX: 0, prevJump: true, go: false, unlock: -1, unlockT: 0, thaw: null };
   if (!nodeOpen(mapS.at)) mapS.at = 1;
 }
 // Back from a level. After a first win the next plate pops open and Rex walks over to it.
@@ -127,7 +127,7 @@ function stepMap(dt, raw) {
   if (menu) { if (raw.pause) closeMenu(); else stepMenu(raw); return; }
   if (raw.pause && !mapS.title) { openMenu(); return; }
   if (mapS.unlock >= 0) { mapS.unlockT += dt; if (mapS.unlockT > 0.7 && !mapS.walk && mapS.unlock < MAIN_N && mapS.at === mapS.unlock - 1) { mapS.target = mapS.unlock; } if (mapS.unlock >= MAIN_N && mapS.unlockNext >= 0 && mapS.unlockT > 1.2) { mapS.unlock = mapS.unlockNext; mapS.unlockNext = -1; mapS.unlockT = 0; SFX.sprout(); } else if (mapS.unlockT > 1.6) mapS.unlock = -1; }
-  if (mapS.title) { if (jumpEdge) mapConfirm(); mapS.prevX = raw.x; return; }
+  if (mapS.title) { mapS.titleT = (mapS.titleT || 0) + dt; if (jumpEdge) mapConfirm(); mapS.prevX = raw.x; return; }
   const w = mapS.walk;
   if (w) {
     w.t += dt * MAP_WALK;
@@ -175,14 +175,16 @@ function drawMap() {
   }
   MAP_NODES.forEach((n, i) => drawMapNode(n, i));
   // Rex with the boys
-  const r = rexMapPos(), bob = mapS.walk ? Math.abs(Math.sin(T * 12)) * 3 : 0;
+  const r = rexMapPos(), bob = mapS.walk ? Math.abs(Math.sin(T * 12)) * 3 : mapS.title ? Math.abs(Math.sin(T * 3.2)) * 9 : 0; // on the start card Rex hops on the spot
   ell(r.x, r.y - 6, 24, 6, 0, 'rgba(0,0,0,.3)');
   oRex(r.x - r.face * 6, r.y - 12 - bob, 0.3, mapS.walk ? T * 14 : 0, 0, { rider: true, flip: r.face < 0 }); // stands just behind the plate's number
   if (th) drawThawActors(th);
   // header and amber
-  woodFrame(W / 2 - 200, 10, 400, 54, 18);
-  txt('Welt 1: Farn-Dschungel', W / 2, 38, 28, '#3b2410');
-  rr(14, 14, 132, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill(); drawAmber(40, 36, 14); otxt(String(save.amber), 96, 37, 24, '#ffe08a', 'rgba(0,0,0,.6)', 5);
+  if (!mapS.title) {
+    woodFrame(W / 2 - 200, 10, 400, 54, 18);
+    txt('Welt 1: Farn-Dschungel', W / 2, 38, 28, '#3b2410');
+    rr(14, 14, 132, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill(); drawAmber(40, 36, 14); otxt(String(save.amber), 96, 37, 24, '#ffe08a', 'rgba(0,0,0,.6)', 5);
+  }
   if (!mapS.title) drawFeuerherz();
   if (!mapS.title && !menu && !dlg && !th) {
     button('Menü', W - 140, 12, 126, 48, () => openMenu(), { icon: icon('pause'), color: '#e8dcc0', size: 22 });
@@ -266,12 +268,22 @@ function drawMapInfo() {
     fitTxt(`${btnText('{down}', lastKind, BTN_NAMES)}: Geheimpfad`, W / 2, y - 20, 236, 18, '#fff3c0', 'center');
   }
 }
+// The start card lies lightly over the island: a logo banner on top, the buttons at the bottom, the map stays visible in between.
 function drawTitle() {
-  panel(250, 90, 460, 370);
-  txt('Dino-Abenteuer', W / 2, 142, 42, '#3b2410');
-  txt('Das Feuerherz', W / 2, 186, 26, '#c0501a');
-  txt('Laufen, springen, Bernstein sammeln!', W / 2, 226, 21, '#3b2410', 'center', 'normal');
+  const t = mapS.titleT || 0, a = clamp(t * 2.2, 0, 1), slide = (1 - a) * -40;
+  let g = ctx.createLinearGradient(0, 0, 0, 190); g.addColorStop(0, 'rgba(8,16,36,.6)'); g.addColorStop(1, 'rgba(8,16,36,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 190);
+  g = ctx.createLinearGradient(0, H - 150, 0, H); g.addColorStop(0, 'rgba(8,16,36,0)'); g.addColorStop(1, 'rgba(8,16,36,.65)'); ctx.fillStyle = g; ctx.fillRect(0, H - 150, W, 150);
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(0, slide);
+  woodFrame(W / 2 - 270, 16, 540, 138, 24);
+  txt('Dino-Abenteuer', W / 2, 62, 52, '#3b2410');
+  txt('Das Feuerherz', W / 2, 104, 28, '#c0501a');
+  txt('Laufen, springen, Bernstein sammeln!', W / 2, 134, 19, '#5a3a1a', 'center', 'normal');
+  for (const sx of [-1, 1]) { glow(W / 2 + sx * 318, 84, 46, '255,150,50', 0.35 + 0.1 * Math.sin(T * 3 + sx)); drawGlutstein(W / 2 + sx * 318, 84 + Math.sin(T * 2 + sx) * 4, 1.1); } // the stone, burning at both sides
+  ctx.restore();
+  const b = clamp((t - 0.35) * 2.2, 0, 1); ctx.save(); ctx.globalAlpha = b; ctx.translate(0, (1 - b) * 30);
+  const pulse = 1 + 0.02 * Math.sin(T * 4);
+  ctx.save(); ctx.translate(W / 2 - 100, 480); ctx.scale(pulse, pulse); ctx.translate(-(W / 2 - 100), -480); button('Los geht\'s!', W / 2 - 230, 450, 260, 62, () => mapConfirm(), { icon: icon('play') }); ctx.restore();
+  button('Steuerung', W / 2 + 50, 454, 190, 54, () => openMenu('controls'), { icon: icon('gear'), color: '#e8dcc0', size: 22 });
+  ctx.restore();
   txt(BUILD === 'dino-abenteuer-build' ? 'dev' : BUILD, W - 12, H - 14, 13, 'rgba(255,255,255,.8)', 'right', 'normal');
-  button('Los geht\'s!', W / 2 - 120, 262, 240, 64, () => mapConfirm(), { icon: icon('play') });
-  button('Steuerung', W / 2 - 120, 350, 240, 54, () => openMenu('controls'), { icon: icon('gear'), color: '#e8dcc0', size: 24 });
 }

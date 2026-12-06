@@ -83,3 +83,27 @@ test('enemy eyes look at Rex, a stomp squashes and puffs, a knocked-out enemy ha
   expect(r.noticed).toBe(true); expect(r.puff).toBeGreaterThan(3); expect(r.squashed).toBe(true); expect(r.dead).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('the start card leaves the island visible and the results card animates without errors', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const r = await page.evaluate(() => {
+    const out = {};
+    __game.manual(); __game.restartSave({}); __game.steps(40);
+    out.title = mapS.title && mapS.titleT > 0.5;
+    out.buttons = buttons.map(b => b.label).sort();
+    const big = buttons.every(b => b.w < 300 && b.y > 400 || b.y < 100);
+    out.noPanel = big;
+    mapS.title = false;
+    __game.start('w1-2'); __game.steps(5); G.amber = 5; finishLevel();
+    __game.steps(1); const at = resultsAt();
+    out.results = false;
+    for (let i = 0; i < 200; i++) { __game.steps(1); if (G.done > at + 0.5) { draw(); out.results = true; } }
+    return out;
+  });
+  expect(r.title).toBe(true);
+  expect(r.buttons).toEqual(["Los geht's!", 'Steuerung']);
+  expect(r.noPanel).toBe(true);
+  expect(r.results).toBe(true);
+  expect(errors).toEqual([]);
+});

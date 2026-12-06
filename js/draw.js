@@ -1029,13 +1029,27 @@ function drawMedal(id, x, y, r, on, t = 0) {
   if (id === 'clean') drawHeart(x, y + 1, r / 22, on); else if (id === 'amber') drawAmber(x, y, r * 0.52); else drawGlutfunke(x, y, r / 34, t, !on);
   ctx.restore();
 }
+// Paper confetti and amber glints fall behind the results card for a few seconds after a win.
+function drawConfetti(u) {
+  const f = clamp(1 - (u - 4) / 2, 0, 1); if (f <= 0 || u <= 0) return;
+  const cols = ['#ffd34d', '#ff7a4a', '#5ad06a', '#6ab8ff', '#e08aff'];
+  ctx.save(); ctx.globalAlpha = f;
+  for (let i = 0; i < 60; i++) {
+    const x0 = hash(i * 3.1) * W, sp = 90 + hash(i * 7.3) * 120, y = (u * sp + hash(i * 5.7) * H) % (H + 40) - 20, x = x0 + Math.sin(u * 2.4 + i) * 26;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(u * (2 + hash(i) * 3) + i); ctx.scale(1, Math.abs(Math.cos(u * 3 + i))); ctx.fillStyle = cols[i % cols.length]; ctx.fillRect(-8, -5, 16, 10); ctx.restore();
+  }
+  ctx.restore();
+}
 function drawResults() {
   const a = clamp((G.done - resultsAt()) * 4, 0, 1), md = medalsOf(G.level.sparkTotal), got = save.medals[G.def.id] || {};
+  const u = Math.max(0, G.done - resultsAt()), pop = k => { const x = clamp(k, 0, 1) - 1; return x <= -1 ? 0 : 1 + 2.7 * x * x * x + 1.7 * x * x; }; // easeOutBack
+  drawConfetti(u);
   ctx.save(); ctx.globalAlpha = a;
   panel(270, 70, 420, 390);
-  txt('Geschafft!', W / 2, 118, 42, '#3b2410');
-  drawAmber(W / 2 - 70, 178, 18); txt(`${G.amber} / ${G.total}`, W / 2 + 20, 180, 32, '#7a4a20');
-  if (G.bonus) txt(`+${G.bonus}`, W / 2 + 112, 180, 26, '#2e8a3a');
+  const tp = 1 + 0.35 * Math.max(0, 1 - u * 3) * (u > 0 ? 1 : 0); ctx.save(); ctx.translate(W / 2, 118); ctx.scale(tp, tp); txt('Geschafft!', 0, 0, 42, '#3b2410'); ctx.restore();
+  const cnt = Math.round(G.amber * (1 - Math.pow(1 - clamp((u - 0.2) / 0.9, 0, 1), 3))); // the amber counts up
+  drawAmber(W / 2 - 70, 178, 18); txt(`${cnt} / ${G.total}`, W / 2 + 20, 180, 32, '#7a4a20');
+  if (G.bonus && u > 1.2) { ctx.save(); const bp = pop((u - 1.2) * 4); ctx.translate(W / 2 + 112, 180); ctx.scale(bp, bp); txt(`+${G.bonus}`, 0, 0, 26, '#2e8a3a'); ctx.restore(); }
   const s = Math.floor(G.t), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
   txt(`Zeit ${mm}:${ss}`, W / 2 + 90, 226, 22, '#3b2410', 'center', 'normal');
   const had = (save.sparks[G.def.id] || []); G.sparks.forEach((on, i) => drawGlutfunke(W / 2 - 130 + i * 44, 226, 0.75, T + i, !(on || had[i])));
@@ -1045,7 +1059,11 @@ function drawResults() {
   else if (G.newSparks) txt(G.newSparks === 1 ? 'Neuer Glutfunke!' : `${G.newSparks} neue Glutfunken!`, W / 2, 264, 22, '#c0501a');
   md.forEach((m, i) => { // the medals of this level: earned ones shine, new ones bounce
     const mx = W / 2 + (i - (md.length - 1) / 2) * 118, isNew = G.newMedals && G.newMedals.includes(m.id);
-    drawMedal(m.id, mx, 318 - (isNew ? Math.abs(Math.sin(T * 5)) * 5 : 0), 24, !!got[m.id], T + i);
+    const mp = pop((u - 0.5 - i * 0.2) * 4); if (mp <= 0) return;
+    ctx.save(); ctx.translate(mx, 318 - (isNew ? Math.abs(Math.sin(T * 5)) * 5 : 0)); ctx.scale(mp, mp);
+    drawMedal(m.id, 0, 0, 24, !!got[m.id], T + i);
+    if (isNew) { const ring = clamp((u - 0.5 - i * 0.2) * 2, 0, 1); if (ring < 1) { ctx.lineWidth = 4 * (1 - ring); ctx.strokeStyle = `rgba(255,224,120,${1 - ring})`; ctx.beginPath(); ctx.arc(0, 0, 26 + ring * 40, 0, Math.PI * 2); ctx.stroke(); } }
+    ctx.restore();
     txt(m.name, mx, 358, 15, got[m.id] ? '#3b2410' : '#7a7468', 'center', 'normal');
   });
   ctx.restore();
