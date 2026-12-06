@@ -276,12 +276,19 @@ function paintTrunk(open, v, tx) {
     for (const [x, y, r] of blobs) circle(x - r * 0.25, y - r * 0.3, r * 0.5, '#5fc35a');
   }
 }
-// D: the fortress gate, a wooden portcullis with iron spikes at the bottom
+// D: the fortress gate, an iron portcullis: four heavy bars, thin dark cross straps behind them (bright rungs between two rails read
+// as a ladder, and a kid locked in the arena would try to climb it), rivets where they cross, iron spikes at the bottom
 function paintGate(open) {
-  ctx.fillStyle = 'rgba(20,14,8,.35)'; ctx.fillRect(4, 0, TILE - 8, TILE);
-  for (const x of [8, 20, 32, 44]) { ctx.fillStyle = INK; ctx.fillRect(x - 4.5, -1, 9, TILE + 2); ctx.fillStyle = vgrad(0, TILE, '#a5733e', '#7a4f26'); ctx.fillRect(x - 3, -1, 6, TILE + 2); }
-  for (const y of [12, 36]) { ctx.fillStyle = INK; ctx.fillRect(0, y - 4, TILE, 8); ctx.fillStyle = '#8a8f9a'; ctx.fillRect(1, y - 2.5, TILE - 2, 5); circle(8, y, 2, '#5a5f6a'); circle(32, y, 2, '#5a5f6a'); }
-  if (open & 4) for (const x of [8, 20, 32, 44]) { ctx.beginPath(); ctx.moveTo(x - 4, TILE - 2); ctx.lineTo(x, TILE + 9); ctx.lineTo(x + 4, TILE - 2); ctx.closePath(); ctx.fillStyle = '#9aa0ac'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); }
+  ctx.fillStyle = 'rgba(12,16,28,.5)'; ctx.fillRect(2, 0, TILE - 4, TILE);
+  for (const y of [14, 38]) { ctx.fillStyle = INK; ctx.fillRect(1, y - 2.5, TILE - 2, 5); ctx.fillStyle = '#3c4352'; ctx.fillRect(1, y - 1.2, TILE - 2, 2.4); } // straps, behind the bars
+  for (const x of [7, 18, 30, 41]) {
+    ctx.fillStyle = INK; ctx.fillRect(x - 5, -1, 10, TILE + 2);
+    ctx.fillStyle = hgrad(x - 3.5, x + 3.5, '#9aa4b6', '#5c6577', '#3e4554'); ctx.fillRect(x - 3.5, -1, 7, TILE + 2);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(x - 2.5, -1, 1.4, TILE + 2);
+    for (const y of [14, 38]) { circle(x, y, 2.6, INK); circle(x, y, 1.6, '#b8c0ce'); }
+  }
+  if (open & 1) { for (const x of [7, 18, 30, 41]) ell(x, 1, 4.5, 2, 0, 'rgba(225,240,255,.85)'); } // frost on top
+  if (open & 4) for (const x of [7, 18, 30, 41]) { ctx.beginPath(); ctx.moveTo(x - 5, TILE - 2); ctx.lineTo(x, TILE + 10); ctx.lineTo(x + 5, TILE - 2); ctx.closePath(); ctx.fillStyle = hgrad(x - 5, x + 5, '#a7b0c0', '#5c6577'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); }
 }
 function gateOffset(L, tx, ty) { const g = L.gates.find(q => q.tx === tx && q.ty === ty); return g && g.anim ? g.anim * TILE * 2.5 : 0; } // a closing gate slides down from above
 function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && (tileAt(L, tx, ty - d - 1) === '#' || isSlope(L, tx, ty - d - 1))) d++; return d; }
@@ -318,6 +325,34 @@ function drawTiles(L, cam) {
       glow(x, y, 30, c === 'A' ? '255,200,90' : c === 'E' ? '255,150,60' : '255,90,50', 0.22 + 0.12 * Math.sin(ph));
       const tw = (ph % 3.2); if (tw < 0.5) { ctx.save(); ctx.globalAlpha = Math.sin(tw / 0.5 * Math.PI); drawStar(x + 8, y - 9, 5, '#fff'); ctx.restore(); }
     }
+  }
+}
+
+// Pits read as deep: every gap open to the bottom of the level fades from its lower lip into the dark, so a fall never looks like
+// a walkable dip in the backdrop (the fern bed and hills of the parallax layers used to show through as a floor).
+const PIT = { fade: 2.2, dark: 0.92 }; // fade: tiles from the lip to full dark; dark: alpha at the bottom
+function pitRgb(L) {
+  const cave = L.theme === 'cave', hex = cave ? caveFor(G.def).bg[2] : L.theme === 'fort' ? '#1a2438' : (lookFor(G.def).ground.dirt || JUNGLE_GROUND.dirt)[3];
+  const n = parseInt(hex.slice(1), 16), k = cave ? 0.6 : 0.38;
+  return `${(n >> 16) * k | 0},${(n >> 8 & 255) * k | 0},${(n & 255) * k | 0}`;
+}
+function floorTop(L, tx) { // the top row of the solid stack that stands on the bottom of the level, or -1 over a pit
+  let ty = L.h - 1; if (!isSolid(L, tx, ty)) return -1;
+  while (ty > 0 && isSolid(L, tx, ty - 1)) ty--;
+  return ty;
+}
+function drawPits(L, cam) {
+  const tx1 = Math.min(L.w - 1, Math.floor((cam.x + W) / TILE)), rgb = pitRgb(L);
+  for (let tx = Math.max(0, Math.floor(cam.x / TILE)); tx <= tx1; tx++) {
+    if (floorTop(L, tx) >= 0) continue;
+    let a = tx, b = tx; while (a > 0 && floorTop(L, a - 1) < 0) a--; while (b < L.w - 1 && floorTop(L, b + 1) < 0) b++;
+    const lip = Math.max(a > 0 ? floorTop(L, a - 1) : -1, b < L.w - 1 ? floorTop(L, b + 1) : -1); // the lower of the two lips
+    const y0 = (lip >= 0 ? lip : L.h - PIT.fade) * TILE - cam.y;
+    if (y0 < H) {
+      const g = ctx.createLinearGradient(0, y0, 0, y0 + PIT.fade * TILE); g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(0.55, `rgba(${rgb},${PIT.dark * 0.6})`); g.addColorStop(1, `rgba(${rgb},${PIT.dark})`);
+      ctx.fillStyle = g; ctx.fillRect(a * TILE - cam.x, y0, (b - a + 1) * TILE, H - y0 + 2);
+    }
+    tx = b;
   }
 }
 
@@ -805,11 +840,13 @@ function drawPlay() {
   const L = G.L, k = tileScale() || 1, cam = { x: Math.round(G.cam.x * k) / k, y: Math.round(G.cam.y * k) / k };
   if (G.shake > 0) { cam.x += (Math.random() - 0.5) * 12 * G.shake; cam.y += (Math.random() - 0.5) * 12 * G.shake; } // roar shake (effect only)
   drawBackdrop(cam);
+  drawPits(L, cam);
   drawDecor(L, cam);
   drawGoal(L, cam);
   drawSecretExit(L, cam);
   drawSetPieces(cam, false);
   drawItems(L, cam, true); // still rising out of their block: behind it
+  drawBackProps(L, cam); // ribs, logs, crystals, stalagmites stand behind the walk line (js/props.js)
   drawTiles(L, cam);
   drawProps(L, cam);
   drawPlats(L, cam);

@@ -107,3 +107,37 @@ test('the start card leaves the island visible and the results card animates wit
   expect(r.results).toBe(true);
   expect(errors).toEqual([]);
 });
+
+test('nothing pointy stands on the walk line: ribs, logs, crystals and stalagmites go on the back plane, no fake icicles in the boss arena', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = [];
+    for (const l of LEVELS) for (const thaw of [false, true]) {
+      __game.restartSave({ story: { intro: true, thaw } }); __game.start(l.id); __game.steps(3);
+      const L = G.L, gx = L.gates.map(g => g.tx);
+      for (const p of buildProps(L)) {
+        if (BACK_PROPS.has(p.kind) !== !!p.back) out.push(`${l.id}: ${p.kind} on the wrong plane`);
+        if (p.kind === 'icicle' && gx.length && p.x >= Math.min(...gx) * TILE && p.x < (Math.max(...gx) + 1) * TILE) out.push(`${l.id}: icicle in the arena at ${p.x}`);
+      }
+    }
+    return out;
+  });
+  expect(r).toEqual([]);
+});
+
+test('a pit fades to dark below its lip, solid ground does not', async ({ page }) => {
+  await customMap(page, ['                    ', '                    ', '                    ', '                    ', '                    ', '                    ', '                    ', '                    ', ' P                  ', '########     #######', '########     #######', '########     #######']);
+  const r = await page.evaluate(() => {
+    __game.input({}); __game.steps(2);
+    const L = G.L, sample = (wx, wy) => { // the brightness of the drawn pixel at a world point
+      draw(); const k = tileScale() || 1, cam = { x: Math.round(G.cam.x * k) / k, y: Math.round(G.cam.y * k) / k };
+      const m = ctx.getTransform(), px = m.a * (wx - cam.x) + m.e, py = m.d * (wy - cam.y) + m.f, d = ctx.getImageData(Math.round(px), Math.round(py), 1, 1).data;
+      return (d[0] + d[1] + d[2]) / 3;
+    };
+    const bottom = (L.h - 0.3) * TILE;
+    return { pit: floorTop(L, 10), ground: floorTop(L, 3), pitDark: sample(10.5 * TILE, bottom), lipLight: sample(10.5 * TILE, 8.5 * TILE) };
+  });
+  expect(r.pit).toBe(-1);
+  expect(r.ground).toBe(9);
+  expect(r.pitDark).toBeLessThan(60);
+  expect(r.lipLight).toBeGreaterThan(r.pitDark + 60);
+});

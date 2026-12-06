@@ -13,6 +13,11 @@ const PROP_KITS = { // kind: weight, per look (level id); jungle ground falls ba
   fort: { icecrystal: 0.6, rock: 0.4 },
 };
 const PROP_DENSITY = 0.5, FOSSIL_P = 0.07, AMBIENT_FLOWER_LOOKS = ['uebung', 'w1-2', 'w1-4'];
+// Honest dressing: the game teaches "spikes hurt" (hedgehog, Zack's icicles) and has no spike tiles, so nothing pointy or bulky may
+// stand on the line Rex walks. Those props go on a back plane: drawn before the tiles, smaller, a bit higher (they stand further back,
+// the grass lip hides their foot) and hazed towards the backdrop. Only low, soft things (pebbles, flowers, sprouts, mushrooms) stay in front.
+const BACK_PROPS = new Set(['rib', 'log', 'stalagmite', 'crystal', 'icecrystal']);
+const BACKPROP = { scale: 0.78, lift: 7, haze: 0.42 };
 const BLOSSOMS = ['#ff7a8a', '#ffd34d', '#ffffff', '#b78cff'];
 function fossilAt(tx, ty, depth, look) { // 0 = none; 1 ammonite, 2 bone, 3 fish, 4 amber with a bug, 5 cave crystals
   if (depth < 1 || look === 'fort') return 0;
@@ -56,13 +61,15 @@ function buildProps(L) {
   for (const o of [L.goal, L.exit2, L.start, L.bossSpot]) if (o) mark(o.x - 24, o.x + 24);
   for (const p of L.plats) mark(p.x0 - TILE, p.x0 + p.w + TILE);
   const cold = L.theme !== 'cave' && L.theme !== 'fort' && frostAmount(G.def) >= 0.3, solid = (tx, ty) => tileAt(L, tx, ty) === '#';
+  const gx = L.gates.map(g => g.tx), arena = tx => gx.length > 0 && tx >= Math.min(...gx) && tx <= Math.max(...gx); // the boss arena: real icicles fall there, so no fake ones hang
   for (let ty = 1; ty < L.h; ty++) for (let tx = 0; tx < L.w; tx++) {
     if (!solid(tx, ty)) continue;
     const seed = tx * 31.7 + ty * 17.3, x0 = tx * TILE, y0 = ty * TILE;
     const roofed = L.theme !== 'cave' || Array.from({ length: 14 }, (_, i) => i + 3).some(d => solid(tx, ty - d)); // a cave prop needs a ceiling above it (not on top of the roof slab)
     if (roofed && tileAt(L, tx, ty - 1) === ' ' && !busy.has(tx) && hash(seed) < PROP_DENSITY) { // on the ground
       let r = hash(seed + 0.5) * sum, kind = kit[0][0]; for (const [k, w] of kit) { if ((r -= w) <= 0) { kind = k; break; } }
-      props.push({ kind, x: x0 + 10 + hash(seed + 1.1) * 28, y: y0, s: 1.05 + hash(seed + 2.3) * 0.55, seed, cold, flip: hash(seed + 3.7) < 0.5 });
+      const back = BACK_PROPS.has(kind);
+      props.push({ kind, back, x: x0 + 10 + hash(seed + 1.1) * 28, y: y0, s: (1.05 + hash(seed + 2.3) * 0.55) * (back ? BACKPROP.scale : 1), seed, cold, flip: hash(seed + 3.7) < 0.5 });
     }
     if (L.theme !== 'cave') { // over cliffs: vines hang from the grass edge (thawed jungle), icicles under ledges (frozen jungle and fortress)
       const fort = L.theme === 'fort';
@@ -70,7 +77,7 @@ function buildProps(L) {
         let len = 1; while (len < 3 && solid(tx, ty + len) && tileAt(L, tx + side, ty + len) === ' ') len++;
         props.push({ kind: 'vine', x: x0 + (side < 0 ? 3 : TILE - 3), y: y0 + 6, len: len * TILE - 8, s: 1, seed: seed + side, side });
       }
-      if ((fort || cold) && tileAt(L, tx, ty + 1) === ' ' && hash(seed + 7.7) < (fort ? 0.4 : 0.3)) props.push({ kind: 'icicle', x: x0 + 8 + hash(seed + 8.8) * 32, y: y0 + TILE - 3, len: 10 + hash(seed + 6.6) * 18, s: 1, seed });
+      if ((fort || cold) && !arena(tx) && tileAt(L, tx, ty + 1) === ' ' && hash(seed + 7.7) < (fort ? 0.4 : 0.3)) props.push({ kind: 'icicle', x: x0 + 8 + hash(seed + 8.8) * 32, y: y0 + TILE - 3, len: 10 + hash(seed + 6.6) * 18, s: 1, seed });
     }
   }
   return props.sort((a, b) => a.x - b.x);
@@ -129,15 +136,37 @@ function drawProp(p, x, y, L) {
   }
   ctx.restore();
 }
-function drawProps(L, cam) {
+function propsInView(L, cam, back) {
   if (!L.props) L.props = buildProps(L);
-  const x0 = cam.x - 60, x1 = cam.x + W + 60;
+  const x0 = cam.x - 60, x1 = cam.x + W + 60, out = [];
   for (const p of L.props) {
     if (p.x < x0) continue; if (p.x > x1) break;
+    if (!!p.back !== back) continue;
     if (p.kind !== 'vine' && p.kind !== 'icicle' && tileAt(L, Math.floor(p.x / TILE), Math.floor(p.y / TILE)) !== '#') continue; // the ground crumbled away
-    drawProp(p, p.x - cam.x, p.y - cam.y, L);
+    out.push(p);
   }
+  return out;
+}
+function drawProps(L, cam) { // the front plane: after the tiles
+  for (const p of propsInView(L, cam, false)) drawProp(p, p.x - cam.x, p.y - cam.y, L);
   drawAmbient(L, cam);
+}
+let backBuf = null;
+function backHaze(L) { // the colour the back plane fades towards: the sky in the jungle, the dark in a cave, the dusk on the fortress
+  if (L.theme === 'cave') return { col: caveFor(G.def).bg[1], a: BACKPROP.haze - 0.07 };
+  if (L.theme === 'fort') return { col: '#6f88ad', a: BACKPROP.haze };
+  return { col: lookFor(G.def).sky[1], a: BACKPROP.haze };
+}
+function drawBackProps(L, cam) { // the back plane: before the tiles, drawn into a buffer and hazed as one layer
+  const list = propsInView(L, cam, true); if (!list.length) return;
+  if (!backBuf || backBuf.width !== canvas.width || backBuf.height !== canvas.height) { backBuf = document.createElement('canvas'); backBuf.width = canvas.width; backBuf.height = canvas.height; }
+  const b = backBuf.getContext('2d'), main = ctx, hz = backHaze(L);
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1; b.clearRect(0, 0, backBuf.width, backBuf.height);
+  b.setTransform(main.getTransform());
+  ctx = b; try { for (const p of list) drawProp(p, p.x - cam.x, p.y - BACKPROP.lift - cam.y, L); } finally { ctx = main; }
+  b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = 'source-atop'; b.globalAlpha = hz.a; b.fillStyle = hz.col; b.fillRect(0, 0, backBuf.width, backBuf.height);
+  b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(backBuf, 0, 0); ctx.restore();
 }
 function drawAmbient(L, cam) { // butterflies over the flowers of sunny levels
   if (L.theme === 'cave' || L.theme === 'fort' || frostAmount(G.def) >= 0.3 || !AMBIENT_FLOWER_LOOKS.includes(G.def && G.def.id)) return;

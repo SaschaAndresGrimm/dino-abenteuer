@@ -104,3 +104,29 @@ Then the spots built around them, each pinned by a test in `tests/carry.spec.js`
 
 Next: play-test the numbers (`SPRINT`, `CARRY`, `POT`) with Oli; more spots of this kind in 1-3, 1-4 and the bonus caves (a shell
 thrown at a switch across a pit, a pot carried onto a moving plank).
+
+## Fourth review (December 2026): the art, read by a player
+
+A pass over every level, the caves, the fortress, the boss arena and the map, asking of each picture "what does a 10-year-old think
+this is?". The style holds up (clean ink outlines, a look per level, good amber glow, telegraphed enemies). The trouble was where the
+art **told the player something false**:
+
+1. **Fake hazards on the walk line (fixed).** Ice crystals along the fortress floor, stalagmites and crystal clusters in every cave,
+   dinosaur ribs and fallen logs in the jungle all stood exactly where Rex walks, drawn as spikes or obstacles. The game teaches
+   "spikes hurt" (the hedgehog, Zack's icicles) and has no spike tiles, so a careful child jumps over decoration. They now stand on a
+   back plane behind the grass lip, smaller and hazed (`BACK_PROPS`, `drawBackProps`); decor icicles are gone from the boss arena where
+   real ones fall.
+2. **Pits looked like shallow dips (fixed).** A gap showed the parallax layers below it: the fern bed and hills read as a green floor
+   one step down. Every gap open to the bottom now fades into the dark (`drawPits`), so "deadly" and "a step down" look different.
+   In the canopy level this also finally sells the height.
+3. **The boss gate looked like a ladder (fixed).** Two wooden posts with bright grey bands every half tile: once shut it was a
+   six-tile ladder next to the player, in the one room the player cannot leave. It is an iron portcullis now (heavy bars, dark straps behind).
+
+Seen and left for later (smaller, or style rather than gameplay):
+- The fortress platforms are grey stone in front of a grey stone wall; outlines and the frost cap carry them, but a warmer or darker
+  platform stone would separate the play layer more.
+- The ground cross-section is the same three flat dirt bands everywhere; cliffs have no overhangs, roots or edge variation.
+- The checkpoint is a plain flag (it does turn green when reached); the signposts are a generic "?" board; two of them stand a tile
+  apart in 1-4.
+- The level-name banner lingers over the play area for a few seconds and draws over amber.
+- Decor icicles under frozen jungle ledges still look like the boss's falling icicles (harmless, but the same shape).
