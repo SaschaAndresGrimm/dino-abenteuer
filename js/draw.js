@@ -110,7 +110,7 @@ function tileSprite(key, paint) {
 // brightness as the wall, so platforms melted into the backdrop). Every solid tile casts a soft shadow onto the wall (drawTileShadow).
 const FORT_GROUND = { stone: ['#9c8569', '#85705a', '#6e5d4b', '#5a4c3e'], cap: ['#ffffff', '#e2efff', '#a9c6e6'], blade: '#e8f3ff', shadow: { dx: 9, dy: 12, a: 0.34, col: '8,12,32' } };
 const tileLook = L => L.theme === 'cave' ? (CAVES[G.def.id] ? 'cave:' + G.def.id : 'cave') : L.theme === 'fort' ? 'fort' : LOOKS[G.def.id] ? G.def.id : ''; // the key of the ground palette for the current area
-function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // look: '' jungle, 'cave' or 'cave:<level id>' (CAVES), 'fort', or a level id with its own palette (js/looks.js)
+function paintGround(open, depth, v, look = '', snowy = false, fossil = 0, sl = '') { // sl: the slope at the top of this column ('/' or '\\'), depth = tiles below it // look: '' jungle, 'cave' or 'cave:<level id>' (CAVES), 'fort', or a level id with its own palette (js/looks.js)
   const cave = look.startsWith('cave'), cp = CAVES[look.slice(5)] || CAVES.default, fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground;
   const T_ = TILE, R = 12, up = open & 1, rt = open & 2, dn = open & 4, lf = open & 8;
   const shape = () => { // rounded only where two open sides meet
@@ -119,10 +119,11 @@ function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // 
     ctx.beginPath(); ctx.moveTo(tl, 0); ctx.lineTo(T_ - tr, 0); ctx.arcTo(T_, 0, T_, tr, tr); ctx.lineTo(T_, T_ - br); ctx.arcTo(T_, T_, T_ - br, T_, br);
     ctx.lineTo(bl, T_); ctx.arcTo(0, T_, 0, T_ - bl, bl); ctx.lineTo(0, tl); ctx.arcTo(0, 0, tl, 0, tl); ctx.closePath();
   };
-  const base = (cave ? cp.rock : fort ? FORT_GROUND.stone : pal.dirt)[Math.min(3, depth)];
+  const bands = cave ? cp.rock : fort ? FORT_GROUND.stone : pal.dirt, base = bands[Math.min(3, depth)];
   ctx.save(); shape();
-  // closed sides bleed 1 px so neighbours join without seams
-  ctx.clip(); ctx.fillStyle = base; ctx.fillRect(lf ? 0 : -1, up ? 0 : -1, T_ + (lf ? 0 : 1) + (rt ? 0 : 1), T_ + (up ? 0 : 1) + (dn ? 0 : 1));
+  // closed sides bleed 1 px so neighbours join without seams; each tile fades into the band below it, and under a slope the bands
+  // run parallel to the slope (bandFill), so they flow instead of stacking up as 48 px blocks under hills and steps
+  ctx.clip(); ctx.fillStyle = sl ? bandFill(bands, sl, depth) : vgrad(0, T_, base, bands[Math.min(3, depth + 1)]); ctx.fillRect(lf ? 0 : -1, up ? 0 : -1, T_ + (lf ? 0 : 1) + (rt ? 0 : 1), T_ + (up ? 0 : 1) + (dn ? 0 : 1));
   const rnd = rng(v * 977 + open * 31 + depth * 7);
   for (let i = 0; i < 4; i++) { const x = 6 + rnd() * 36, y = 8 + rnd() * 34, rx = 3 + rnd() * 4; ell(x, y, rx, rx * 0.7, 0, shade(base, 0.82)); ell(x - 1, y - 1, rx * 0.5, rx * 0.3, 0, shade(base, 1.18)); }
   for (let i = 0; i < 6; i++) circle(rnd() * 48, rnd() * 48, 1.2, shade(base, 0.7));
@@ -171,8 +172,8 @@ function paintSlope(dir, open, v, look = '', snowy = false) {
   const T_ = TILE, cave = look.startsWith('cave'), cp = CAVES[look.slice(5)] || CAVES.default, fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground, up = dir === '/';
   const tri = () => { ctx.beginPath(); if (up) { ctx.moveTo(-1, T_ + 1); ctx.lineTo(T_ + 1, T_ + 1); ctx.lineTo(T_ + 1, -1); } else { ctx.moveTo(T_ + 1, T_ + 1); ctx.lineTo(-1, T_ + 1); ctx.lineTo(-1, -1); } ctx.closePath(); };
   const hy = x => up ? T_ - x : x; // diagonal height at x
-  const base = (cave ? cp.rock : fort ? FORT_GROUND.stone : pal.dirt)[1];
-  ctx.save(); tri(); ctx.clip(); ctx.fillStyle = base; ctx.fillRect(-1, -1, T_ + 2, T_ + 2);
+  const bands = cave ? cp.rock : fort ? FORT_GROUND.stone : pal.dirt, base = bands[1];
+  ctx.save(); tri(); ctx.clip(); ctx.fillStyle = bandFill(bands, dir, 0); ctx.fillRect(-1, -1, T_ + 2, T_ + 2); // bands parallel to the slope, joining the ground on both sides
   const rnd = rng(v * 811 + (up ? 5 : 9));
   for (let i = 0; i < 3; i++) { const x = 8 + rnd() * 32, y = 18 + rnd() * 26; if (y < hy(x) + 14) continue; const rx = 3 + rnd() * 4; ell(x, y, rx, rx * 0.7, 0, shade(base, 0.82)); ell(x - 1, y - 1, rx * 0.5, rx * 0.3, 0, shade(base, 1.18)); }
   if (fort) { ctx.fillStyle = shade(base, 0.78); ctx.fillRect(-1, 31, T_ + 2, 2.5); }
@@ -293,6 +294,16 @@ function paintGate(open) {
   if (open & 4) for (const x of [7, 18, 30, 41]) { ctx.beginPath(); ctx.moveTo(x - 5, TILE - 2); ctx.lineTo(x, TILE + 10); ctx.lineTo(x + 5, TILE - 2); ctx.closePath(); ctx.fillStyle = hgrad(x - 5, x + 5, '#a7b0c0', '#5c6577'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); }
 }
 function gateOffset(L, tx, ty) { const g = L.gates.find(q => q.tx === tx && q.ty === ty); return g && g.anim ? g.anim * TILE * 2.5 : 0; } // a closing gate slides down from above
+// The dirt bands below a slope run parallel to it. A tile k rows under a slope tile (k = 0: the slope itself) spans band k-1 at its
+// upper corner to band k+1 at its lower corner; this matches the flat ground on both sides of the slope exactly.
+function bandFill(bands, sl, k) {
+  const b = i => bands[clamp(i, 0, 3)], g = sl === '/' ? ctx.createLinearGradient(0, 0, TILE, TILE) : ctx.createLinearGradient(TILE, 0, 0, TILE);
+  g.addColorStop(0, b(k - 1)); g.addColorStop(0.5, b(k)); g.addColorStop(1, b(k + 1)); return g;
+}
+function slopeAbove(L, tx, ty) { // the slope at the top of this ground column within 3 rows, or ''
+  let k = 1; while (k <= 3 && tileAt(L, tx, ty - k) === '#') k++;
+  return k <= 3 && SLOPE[tileAt(L, tx, ty - k)] ? tileAt(L, tx, ty - k) : '';
+}
 function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && (tileAt(L, tx, ty - d - 1) === '#' || isSlope(L, tx, ty - d - 1))) d++; return d; }
 function drawTileShadow(L, cam, tx0, tx1, ty0, ty1) { // the fortress: solid tiles cast one soft shadow onto the wall behind them
   const sh = FORT_GROUND.shadow; ctx.beginPath();
@@ -318,7 +329,7 @@ function drawTiles(L, cam) {
     const open = (same(0, -1) ? 0 : 1) | (same(1, 0) ? 0 : 2) | (same(0, 1) ? 0 : 4) | (same(-1, 0) ? 0 : 8);
     const v = ((tx * 7 + ty * 13) % 5 + 5) % 5;
     let spr;
-    if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = tileLook(L), fx = c === '#' ? fossilAt(tx, ty, d, look) : 0; spr = tileSprite(`g${look}${snowy ? 'f' : ''}${open}.${d}.${v}${fx ? 'x' + fx : ''}`, () => paintGround(open, d, v, look, snowy, fx)); }
+    if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = tileLook(L), fx = c === '#' ? fossilAt(tx, ty, d, look) : 0, sl = slopeAbove(L, tx, ty); spr = tileSprite(`g${look}${snowy ? 'f' : ''}${open}.${d}.${v}${fx ? 'x' + fx : ''}${sl ? (sl === '/' ? 'u' : 'n') : ''}`, () => paintGround(open, d, v, look, snowy, fx, sl)); }
     else if (SLOPE[c]) { const look = tileLook(L); spr = tileSprite(`sl${c}${look}${snowy ? 'f' : ''}${open & 14}.${v % 3}`, () => paintSlope(c, open, v, look, snowy)); }
     else if (c === 'K') spr = tileSprite(`t${open}.${v}`, () => paintTrunk(open, v, tx));
     else if (c === 'D') spr = tileSprite(`d${open & 4}`, () => paintGate(open));
@@ -476,11 +487,24 @@ function signLines(text, kind = lastKind) {
   while (lines.length > 3 && fs > SIGN_FS_MIN) lines = wrapLines(s, 410, --fs);
   return { fs, lines: lines.slice(0, 3), fits: lines.length <= 3 };
 }
-function drawSignHint() {
+// The hint is a wooden speech bubble above the sign (or helper) that talks, never over the ground in front of Rex: that is where
+// the move it explains happens. It stays below the HUD and on screen; its tail points at the sign.
+const SIGNBUBBLE = { w: 460, gap: 24, top: 64, signTop: 100, helperTop: 84 };
+function signBubble(sg, cam) { // screen box of the hint bubble: { x, y, w, h, sx (sign x), anchor (top of the sign), fs, lh, lines }
+  const { fs, lines } = signLines(sg.text), lh = Math.round(fs * 1.27), bw = SIGNBUBBLE.w, bh = 30 + lines.length * lh;
+  const sx = sg.x - cam.x, anchor = sg.y - cam.y - (sg.who ? SIGNBUBBLE.helperTop : SIGNBUBBLE.signTop);
+  return { x: clamp(sx - bw / 2, 12, W - bw - 12), y: clamp(anchor - SIGNBUBBLE.gap - bh, SIGNBUBBLE.top, H - bh - 14), w: bw, h: bh, sx, anchor, fs, lh, lines };
+}
+function drawSignHint(cam) {
   const sg = G.sign; if (!sg || G.done || menu || G.fallT > 0 || G.warp) return;
-  const { fs, lines } = signLines(sg.text), lh = Math.round(fs * 1.27), bw = 460, bh = 30 + lines.length * lh, x = W / 2 - bw / 2, y = H - 14 - bh;
+  const { x, y, w: bw, h: bh, sx, anchor, fs, lh, lines } = signBubble(sg, cam);
+  if (anchor - (y + bh) > 6) { // the tail
+    const tx = clamp(sx, x + 34, x + bw - 34);
+    ctx.beginPath(); ctx.moveTo(tx - 16, y + bh - 6); ctx.lineTo(sx, anchor - 2); ctx.lineTo(tx + 16, y + bh - 6); ctx.closePath();
+    ctx.fillStyle = '#6a4325'; ctx.fill(); ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.strokeStyle = '#2b1a0c'; ctx.stroke();
+  }
   woodFrame(x, y, bw, bh, 18);
-  lines.forEach((l, i) => txt(l, W / 2, y + 15 + lh / 2 + i * lh + 1, fs, '#3b2410'));
+  lines.forEach((l, i) => txt(l, x + bw / 2, y + 15 + lh / 2 + i * lh + 1, fs, '#3b2410'));
   if (sg.who) { const name = HELPER_NAMES[sg.who]; setFont(18); const tw = ctx.measureText(name).width + 24; rr(x + 16, y - 16, tw, 28, 14); ctx.fillStyle = '#7a4a20'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke(); txt(name, x + 16 + tw / 2, y - 1, 18, '#fff3c0'); }
 }
 // Kea Kiki's feather (later the Feder power-up): olive green with an orange underside, like a real kea
@@ -575,7 +599,8 @@ function drawAmberAll(L, cam) {
 // =====================================================================
 // Enemies and items
 // =====================================================================
-const SNOW_RAPTOR = { col: '#e4f1fb', dark: '#86a9c9', fea: '#8fd3ff', belly: '#ffffff' };
+// mid-tone ice blue with dark slate stripes: a near-white raptor vanished against the pale, frost-veiled hills of 1-2 and 1-4
+const SNOW_RAPTOR = { col: '#a9c8e4', dark: '#34587c', fea: '#3aa6ee', belly: '#f4fbff' };
 const FROST_PTERO = { dark: '#2f5a7a', mid: '#6fa8d0', light: '#cfeaff' };
 // Eyes: every creature looks at Rex, blinks now and then, opens its eyes wide when he comes close, spins them when dizzy and shows crosses when knocked out
 let EYE = { lx: 0, ly: 0, blink: false, wide: 0, dizzy: false, dead: false };
@@ -941,7 +966,7 @@ function drawPlay() {
   drawSetPieces(cam, true); // the icy water covers everything below its surface
   drawHud();
   if (G.boss && G.area === 0) drawBossHud(G.boss);
-  drawSignHint();
+  drawSignHint(cam);
   if (touchMode && !G.done && !menu) drawTouch();
   drawToasts();
   if (G.bossBanner) drawBossBanner();

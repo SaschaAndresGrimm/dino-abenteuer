@@ -193,3 +193,42 @@ test('a checkpoint flag runs up the pole when reached; a dry branch sags, snaps 
   expect(r).toEqual({ cp: true, states: ['fall', 'gone', 'shake'] });
   expect(errors).toEqual([]);
 });
+
+test('a sign hint is a bubble above its sign: it never covers the ground in front of Rex and stays below the HUD', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const out = [];
+    for (const l of LEVELS) {
+      __game.start(l.id); __game.input({}); __game.steps(2);
+      for (const sg of G.L.signs) {
+        G.p.x = sg.x - 40; G.p.y = sg.y; G.cam.x = G.p.x - W * 0.4; G.cam.y = sg.y - H * 0.74; // where the camera holds Rex on flat ground
+        const b = signBubble(sg, G.cam);
+        if (b.y + b.h > b.anchor || b.y + b.h > G.p.y - G.cam.y - 60) out.push(`${l.id}: hint at ${Math.round(sg.x / TILE)} covers the walk line`);
+        if (b.y < SIGNBUBBLE.top || b.x < 0 || b.x + b.w > W) out.push(`${l.id}: hint at ${Math.round(sg.x / TILE)} leaves the screen`);
+      }
+    }
+    return out;
+  });
+  expect(r).toEqual([]);
+});
+
+test('decor icicles are short round drips and never hang over a passage Rex walks through; the chase ball and slopes draw cleanly', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const r = await page.evaluate(() => {
+    const out = [];
+    for (const l of LEVELS) {
+      __game.restartSave({ story: { intro: true, thaw: false } }); __game.start(l.id); __game.steps(2); draw();
+      const L = G.L;
+      for (const p of L.props.filter(q => q.kind === 'icicle')) {
+        const tx = Math.floor(p.x / TILE), ty = Math.floor(p.y / TILE);
+        if ([2, 3].some(d => isSolid(L, tx, ty + d) || isOneWay(L, tx, ty + d))) out.push(`${l.id}: icicle over a passage at ${tx}`);
+        if (p.len > 16) out.push(`${l.id}: long icicle at ${tx}`);
+      }
+    }
+    __game.start('w1-2'); const c = G.set.chase; G.p.x = c.from + 40; __game.steps(30); draw();
+    out.push(c.on ? 'chase on' : 'chase off');
+    return out;
+  });
+  expect(r).toEqual(['chase on']);
+  expect(errors).toEqual([]);
+});

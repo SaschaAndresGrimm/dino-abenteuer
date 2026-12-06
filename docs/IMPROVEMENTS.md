@@ -153,16 +153,17 @@ weak spots were three pieces of art that carry gameplay information and did not 
    and a crack in the middle (`drawBranch`, `BRANCH`); stood on, it sags at the crack while bark crumbles off underneath, then snaps
    into two halves that tumble apart with splinters. The player learns to keep moving from the art alone.
 
-Seen and left for later:
-- **Amber fossils look like amber pickups.** The "amber with a bug" fossil in the dirt is the same orange as the collectible amber
-  and sits at reachable height in the cliffs of 1-1 and the Übungs-Pfad. Mute it (darker, no shine) or use another fossil there.
-- **Ground bands stair-step.** The three dirt bands are chosen per tile from the depth below the surface, so under slopes and
-  ledges (the cave hills, the steps in 1-2) they form a patchwork of 48 px rectangles that shows the tile grid. A gradient inside
-  each tile from band d to d+1 would soften it.
-- **The chase snowball reads as a disc.** The giant snowball in 1-2 is a flat pale circle with two sticks (a clock or a bubble), with
-  no shading, rolling cue or snow spray: the biggest threat of world 1 looks the least dangerous.
-- **The sign hint covers the lesson.** The hint panel sits over the bottom of the screen, in front of Rex; at the Stampfer gate in
-  1-1 it hides the brittle plug it is explaining, and three "?" boards stand in one screen there. A speech bubble over the sign
-  would keep the walk line free.
-- **Low contrast enemies.** The pale snow raptor almost disappears against the frost-veiled pale mountains of 1-2 and 1-4.
-- Decor icicles still hang inside the tunnels of 1-1 (the boss's hazard shape, see the fourth review).
+Then the rest of the list (fixed):
+- **Fossils looked like pickups.** The "amber with a bug" fossil was the orange of the collectible amber, at reachable height in the
+  cliffs. All fossils are now imprints in a pale and a dark tone of the dirt itself (no ink outline, no shine) and the amber is a dull
+  brown inlay (`paintFossil`).
+- **Ground bands stair-stepped.** Each tile now fades into the band below it, and under a slope (and in the slope tile) the bands run
+  parallel to the slope (`bandFill`, `slopeAbove`), so hills read as one mass instead of a patchwork of 48 px blocks.
+- **The chase snowball read as a disc.** It has its own drawing now (`drawGiantSnowball`): fixed sphere shading with a core shadow,
+  a lumpy silhouette, packed clumps and rolled-up stones that turn with it, branches, snow spraying up at the ground and speed arcs.
+- **The sign hint covered the lesson.** The hint is a wooden speech bubble above the sign or helper that talks (`signBubble`,
+  `SIGNBUBBLE`), below the HUD, with its tail on the sign: the ground in front of Rex (the brittle plug in 1-1) stays visible, and the
+  touch buttons at the bottom are no longer crowded. The three signs at the 1-1 Stampfer wall stay: each stands right before its move.
+- **The snow raptor vanished against the frost.** It is a mid-tone ice blue with dark slate stripes and bright blue feathers now.
+- **Decor icicles looked like Zack's.** They are short, round-tipped drips in threes (a melting drop now and then), and none hang
+  over a floor 1-2 rows below, so no tunnel or low passage has "spikes" over Rex's head.

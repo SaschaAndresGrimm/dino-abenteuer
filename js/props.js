@@ -24,9 +24,11 @@ function fossilAt(tx, ty, depth, look) { // 0 = none; 1 ammonite, 2 bone, 3 fish
   if (hash(tx * 12.9898 + ty * 78.233) > (look.startsWith('cave') ? FOSSIL_P * 0.8 : FOSSIL_P)) return 0;
   return look.startsWith('cave') ? 5 : 1 + Math.floor(hash(tx * 3.3 + ty * 1.1) * 4);
 }
+// Fossils are imprints, not objects: drawn in a pale and a dark tone of the dirt itself (no ink outline, no shine), so they sit back in
+// the wall and never read as something to pick up. The amber is a dull brown inlay, never the orange of the amber Rex collects.
 function paintFossil(kind, base, glowRgb) { // drawn inside a ground tile (local 0..48), part of the clip of paintGround
-  const bone = '#efe3c0', line = (w, c) => { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; };
-  ctx.save(); ctx.globalAlpha = 0.92;
+  const INK = shade(base, 0.58), bone = shade(base, 1.42), line = (w, c) => { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; };
+  ctx.save(); ctx.globalAlpha = 0.85;
   if (kind === 1) { // ammonite
     ctx.beginPath(); for (let a = 0; a < 12.5; a += 0.25) { const r = 1.5 + a * 0.82; ctx.lineTo(24 + Math.cos(a) * r, 26 + Math.sin(a) * r); } line(6.5, INK); ctx.stroke(); line(3.6, bone); ctx.stroke();
     ctx.beginPath(); for (let a = 0; a < 12.5; a += 0.25) { const r = 1.5 + a * 0.82; ctx.lineTo(24 + Math.cos(a) * r, 26 + Math.sin(a) * r); } line(1.2, shade(base, 0.7)); ctx.stroke();
@@ -39,8 +41,8 @@ function paintFossil(kind, base, glowRgb) { // drawn inside a ground tile (local
     circle(10, 26, 6.2, INK); circle(10, 26, 4.5, bone); circle(8.4, 25, 1.5, INK);
     ctx.beginPath(); ctx.moveTo(36, 26); ctx.lineTo(43, 20); ctx.lineTo(43, 32); ctx.closePath(); ctx.fillStyle = bone; ctx.fill(); line(1.8, INK); ctx.stroke();
   } else if (kind === 4) { // amber with a little bug inside
-    ell(24, 26, 12.5, 9.5, 0.2, INK); ell(24, 26, 10.8, 7.8, 0.2, vgrad(18, 34, '#ffc85a', '#e08a1e', '#b8651a'));
-    ell(20, 22.5, 4.8, 2.1, -0.4, 'rgba(255,255,255,.55)'); ell(26, 27, 3.2, 1.9, 0.3, '#5a3414'); circle(30, 26, 1.7, '#5a3414'); line(1, '#5a3414'); ctx.beginPath(); ctx.moveTo(24, 28); ctx.lineTo(22, 31); ctx.moveTo(27, 28); ctx.lineTo(28, 31); ctx.stroke();
+    ell(24, 26, 12.5, 9.5, 0.2, INK); ell(24, 26, 10.8, 7.8, 0.2, vgrad(18, 34, '#a2774a', '#7f5530', '#6a4526'));
+    ell(26, 27, 3.2, 1.9, 0.3, '#3e2612'); circle(30, 26, 1.7, '#3e2612'); line(1, '#3e2612'); ctx.beginPath(); ctx.moveTo(24, 28); ctx.lineTo(22, 31); ctx.moveTo(27, 28); ctx.lineTo(28, 31); ctx.stroke();
   } else { // crystals in cave rock: a glowing cluster
     glow(24, 28, 22, glowRgb || '120,230,255', 0.45);
     for (const [x, h, w, a] of [[17, 15, 5, -0.25], [26, 20, 6, 0.05], [34, 13, 4.6, 0.3]]) { ctx.save(); ctx.translate(x, 36); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(-w, 0); ctx.lineTo(-w * 0.75, -h * 0.75); ctx.lineTo(0, -h); ctx.lineTo(w * 0.75, -h * 0.75); ctx.lineTo(w, 0); ctx.closePath(); ctx.fillStyle = `rgb(${glowRgb || '120,230,255'})`; ctx.fill(); line(2, INK); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-w * 0.35, -3); ctx.lineTo(-w * 0.3, -h * 0.7); line(1.6, 'rgba(255,255,255,.7)'); ctx.stroke(); ctx.restore(); }
@@ -77,7 +79,8 @@ function buildProps(L) {
         let len = 1; while (len < 3 && solid(tx, ty + len) && tileAt(L, tx + side, ty + len) === ' ') len++;
         props.push({ kind: 'vine', x: x0 + (side < 0 ? 3 : TILE - 3), y: y0 + 6, len: len * TILE - 8, s: 1, seed: seed + side, side });
       }
-      if ((fort || cold) && !arena(tx) && tileAt(L, tx, ty + 1) === ' ' && hash(seed + 7.7) < (fort ? 0.4 : 0.3)) props.push({ kind: 'icicle', x: x0 + 8 + hash(seed + 8.8) * 32, y: y0 + TILE - 3, len: 10 + hash(seed + 6.6) * 18, s: 1, seed });
+      const lowRoof = [2, 3].some(d => isSolid(L, tx, ty + d) || isOneWay(L, tx, ty + d)); // a floor 1-2 rows below: Rex walks right under it (a tunnel)
+      if ((fort || cold) && !arena(tx) && !lowRoof && tileAt(L, tx, ty + 1) === ' ' && hash(seed + 7.7) < (fort ? 0.4 : 0.3)) props.push({ kind: 'icicle', x: x0 + 8 + hash(seed + 8.8) * 32, y: y0 + TILE - 3, len: 8 + hash(seed + 6.6) * 8, s: 1, seed });
     }
   }
   return props.sort((a, b) => a.x - b.x);
@@ -130,9 +133,15 @@ function drawProp(p, x, y, L) {
     ctx.translate(0, -3); const sx = sw * 3, n = Math.max(2, Math.round(p.len / 14));
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(sx + p.side * 5, p.len * 0.5, sx * 1.6, p.len); ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#3f8f44'; ctx.lineWidth = 2.4; ctx.stroke();
     for (let i = 1; i <= n; i++) { const t = i / n, vy = p.len * t, vx = sx * 1.6 * t * t + p.side * 5 * 2 * t * (1 - t) * 0.5, dir = i % 2 ? 1 : -1; ctx.save(); ctx.translate(vx, vy); ctx.rotate(dir * 0.9 + sw * 0.08); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(7, -5, 12, 0); ctx.quadraticCurveTo(7, 4, 0, 0); ctx.fillStyle = i % 3 ? '#5fc35a' : '#46a050'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore(); }
-  } else if (k === 'icicle') {
-    ctx.translate(0, -3); ctx.beginPath(); ctx.moveTo(-4, 0); ctx.lineTo(0.5, p.len); ctx.lineTo(4, 0); ctx.closePath(); ctx.fillStyle = vgrad(0, p.len, '#eefaff', '#9fd4f2'); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-1.6, 3); ctx.lineTo(0, p.len * 0.6); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+  } else if (k === 'icicle') { // decor: a frost fringe of short, round-tipped drips (the boss's falling icicles are long and sharp)
+    ctx.translate(0, -3);
+    for (const [dx, f] of [[-7, 0.6], [0, 1], [6, 0.75]]) {
+      const l = p.len * f, w = 3.2 + f;
+      ctx.beginPath(); ctx.moveTo(dx - w, 0); ctx.quadraticCurveTo(dx - w * 0.7, l * 0.7, dx, l); ctx.quadraticCurveTo(dx + w * 0.7, l * 0.7, dx + w, 0); ctx.closePath();
+      ctx.fillStyle = vgrad(0, l, '#eefaff', '#b4def5'); ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = INK; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(-1.4, 2); ctx.lineTo(-0.6, p.len * 0.55); ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 1.2; ctx.stroke();
+    const k2 = (T * 0.5 + p.seed) % 1; if (k2 < 0.5) circle(0.5, p.len + 2 + k2 * 10, 1.8, `rgba(200,235,255,${1 - k2 * 2})`); // a melting drop now and then
   }
   ctx.restore();
 }

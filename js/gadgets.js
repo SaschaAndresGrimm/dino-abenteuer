@@ -374,16 +374,45 @@ function drawSnowball(x, y, r, spin) {
   for (const [a, d, q] of [[0.5, 0.5, 3], [2.4, 0.6, 2.5], [4.1, 0.4, 3.5]]) circle(Math.cos(a) * r * d, Math.sin(a) * r * d, q * r / 20, 'rgba(120,170,210,.55)');
   ctx.restore();
 }
+// The giant snowball of a chase: it has to read as a heavy, rolling threat. Light and shadow stay fixed (a sphere), the lumpy edge,
+// packed clumps, stones and branches turn with it, snow sprays up where it touches the ground and speed arcs trail behind it.
+function drawGiantSnowball(x, y, r, spin) {
+  const cy = y - r;
+  ell(x, y + 3, r * 1.05, 10, 0, 'rgba(20,40,70,.32)');
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) { // speed arcs behind it (it rolls to the right)
+    const a0 = Math.PI * (0.62 + i * 0.13), k = (T * 3 + i * 0.33) % 1;
+    ctx.strokeStyle = `rgba(255,255,255,${0.75 * (1 - k)})`; ctx.lineWidth = 6 - i * 1.5;
+    ctx.beginPath(); ctx.arc(x - 18 - k * 30, cy, r + 14 + i * 10, a0, a0 + 0.5); ctx.stroke();
+  }
+  ctx.save(); ctx.translate(x, cy);
+  const bumpy = () => { ctx.beginPath(); for (let i = 0; i <= 28; i++) { const a = i / 28 * Math.PI * 2, rr2 = r + Math.sin(a * 5 + 1.3) * 3.5 + Math.sin(a * 9) * 2; const q = a + spin; i ? ctx.lineTo(Math.cos(q) * rr2, Math.sin(q) * rr2) : ctx.moveTo(Math.cos(q) * rr2, Math.sin(q) * rr2); } ctx.closePath(); };
+  // branches poke out behind the body
+  for (const a of [0.3, 2.2, 4]) { const q = a + spin, x0 = Math.cos(q) * r * 0.6, y0 = Math.sin(q) * r * 0.6, x1 = Math.cos(q) * (r + 26), y1 = Math.sin(q) * (r + 26);
+    ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.strokeStyle = '#7a5130'; ctx.lineWidth = 4.5; ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 5; const tx = Math.cos(q) * (r + 14), ty = Math.sin(q) * (r + 14), q2 = q + 0.7; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + Math.cos(q2) * 12, ty + Math.sin(q2) * 12); ctx.stroke(); ctx.strokeStyle = '#7a5130'; ctx.lineWidth = 2.5; ctx.stroke(); }
+  bumpy(); ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke();
+  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.05); g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#e3f2fc'); g.addColorStop(0.85, '#a9cde6'); g.addColorStop(1, '#7fa9c9');
+  ctx.fillStyle = g; ctx.fill();
+  ctx.save(); bumpy(); ctx.clip(); ctx.rotate(spin); // texture that turns with the ball
+  for (let i = 0; i < 9; i++) { const a = i * 2.39, d = r * (0.25 + (i % 3) * 0.24), cx = Math.cos(a) * d, cy2 = Math.sin(a) * d, cr = r * (0.16 + (i % 2) * 0.06);
+    ctx.strokeStyle = 'rgba(90,140,185,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(cx, cy2, cr, a, a + 2.4); ctx.stroke(); } // packed clumps
+  for (const [a, d, sr] of [[1.1, 0.55, 9], [3.3, 0.7, 7], [5.2, 0.35, 8]]) { const sx = Math.cos(a) * r * d, sy = Math.sin(a) * r * d; ell(sx, sy, sr + 2, sr * 0.8 + 2, a, INK); ell(sx, sy, sr, sr * 0.8, a, '#8c8a86'); ell(sx - 2, sy - 2, sr * 0.4, sr * 0.25, a, '#c4c2bc'); } // stones rolled up
+  ctx.rotate(-spin); ctx.fillStyle = 'rgba(30,70,120,.18)'; ctx.beginPath(); ctx.arc(0, 0, r + 8, -0.2, Math.PI * 0.8); ctx.arc(-r * 0.12, -r * 0.18, r * 0.92, Math.PI * 0.8, -0.2, true); ctx.fill(); // core shadow, lower right (inside the clip, fixed)
+  ctx.restore();
+  ell(-r * 0.4, -r * 0.45, r * 0.2, r * 0.1, -0.6, 'rgba(255,255,255,.8)'); // shine
+  ctx.restore();
+  for (let i = 0; i < 7; i++) { // snow spray at the ground, mostly in front
+    const k = (T * 2.6 + i * 0.37) % 1, sx = x + (i % 2 ? 1 : -0.6) * (r * 0.5 + k * 60), sy = y - 6 - Math.sin(k * Math.PI) * (26 + (i % 3) * 14);
+    circle(sx, sy, (11 - k * 7) * (1 + (i % 3) * 0.2), `rgba(255,255,255,${0.95 * (1 - k)})`);
+  }
+}
 function drawSetPieces(cam, front) {
   const sp = G.set; if (!sp || G.area !== 0) return;
   const c = sp.chase;
   if (!front && c && c.on) {
     const x = c.x - cam.x, y = c.y - cam.y, r = CHASE.r;
-    drawSnowball(x, y, r, c.spin);
-    ctx.save(); ctx.translate(x, y - r); ctx.rotate(c.spin); // branches and a frozen wētā stuck in it
-    ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.lineCap = 'round'; for (const a of [0.3, 2.2, 4]) { ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.lineTo(Math.cos(a) * (r + 22), Math.sin(a) * (r + 22)); ctx.stroke(); }
-    ctx.strokeStyle = '#8a5a2c'; ctx.lineWidth = 4; for (const a of [0.3, 2.2, 4]) { ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.7, Math.sin(a) * r * 0.7); ctx.lineTo(Math.cos(a) * (r + 22), Math.sin(a) * (r + 22)); ctx.stroke(); }
-    ctx.restore();
+    drawGiantSnowball(x, y, r, c.spin);
   }
   const r = sp.rise;
   if (front && r && r.y0 !== null && r.y < G.L.ph + 10) {
