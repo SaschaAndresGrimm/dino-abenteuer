@@ -239,6 +239,7 @@ function slideHit(e) {
 }
 function knock(e, dir, stomp) {
   e.knocked = true; e.stun = 0; e.vx = dir * 160; e.vy = stomp ? -260 : -520; e.spin = 0;
+  e.koAt = T; e.stomped = !!stomp; if (stomp) burst(e.x, e.y - e.h / 2, 9, ['#ffffff', '#fff3c0', '#ffe08a'], 230, 500, 5, 0.45); // looks only: the squash and the puff (drawEnemies)
   if (!stomp) SFX.oof();
   if (e.loot) { const n = e.loot + 1; e.loot = 0; G.amber += n; SFX.heart(); pop(e.x, e.y - e.h - 40, `Zurück! +${n}`); for (let i = 0; i < n; i++) G.pops.push({ kind: 'amber', x: e.x, y: e.y - e.h, vy: -480 - i * 60, t: 0.55 }); }
 }

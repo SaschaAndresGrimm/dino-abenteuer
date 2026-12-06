@@ -127,7 +127,7 @@ function tileSprite(key, paint) {
 // open: bit 1 up, 2 right, 4 down, 8 left (neighbour is not ground)
 const FORT_STONE = ['#a19c90', '#8c877b', '#767165', '#625e54'];
 const tileLook = L => L.theme === 'cave' ? (CAVES[G.def.id] ? 'cave:' + G.def.id : 'cave') : L.theme === 'fort' ? 'fort' : LOOKS[G.def.id] ? G.def.id : ''; // the key of the ground palette for the current area
-function paintGround(open, depth, v, look = '', snowy = false) { // look: '' jungle, 'cave' or 'cave:<level id>' (CAVES), 'fort', or a level id with its own palette (js/looks.js)
+function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // look: '' jungle, 'cave' or 'cave:<level id>' (CAVES), 'fort', or a level id with its own palette (js/looks.js)
   const cave = look.startsWith('cave'), cp = CAVES[look.slice(5)] || CAVES.default, fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground;
   const T_ = TILE, R = 12, up = open & 1, rt = open & 2, dn = open & 4, lf = open & 8;
   const shape = () => { // rounded only where two open sides meet
@@ -145,6 +145,7 @@ function paintGround(open, depth, v, look = '', snowy = false) { // look: '' jun
   for (let i = 0; i < 6; i++) circle(rnd() * 48, rnd() * 48, 1.2, shade(base, 0.7));
   if (fort) { ctx.fillStyle = shade(base, 0.78); for (const [y, off] of [[15, 0], [31, 24]]) { ctx.fillRect(-1, y, T_ + 2, 2.5); for (let x = off - 24; x < T_; x += 48) ctx.fillRect(x + 23, y - 16, 2.5, 16); } } // stone bricks
   if (rnd() < 0.25 && depth > 1) { ctx.strokeStyle = shade(base, 0.75); ctx.lineWidth = 2; ctx.beginPath(); const x = 10 + rnd() * 28; ctx.moveTo(x, 10); ctx.quadraticCurveTo(x + 8, 24, x - 2, 40); ctx.stroke(); } // root
+  if (fossil) paintFossil(fossil, base, cave ? cp.glow : null); // a fossil, bone or amber in the dirt (js/props.js)
   ctx.restore();
   // outline on open sides only
   ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.lineCap = 'round';
@@ -321,7 +322,7 @@ function drawTiles(L, cam) {
     const open = (same(0, -1) ? 0 : 1) | (same(1, 0) ? 0 : 2) | (same(0, 1) ? 0 : 4) | (same(-1, 0) ? 0 : 8);
     const v = ((tx * 7 + ty * 13) % 5 + 5) % 5;
     let spr;
-    if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = tileLook(L); spr = tileSprite(`g${look}${snowy ? 'f' : ''}${open}.${d}.${v}`, () => paintGround(open, d, v, look, snowy)); }
+    if (c === '#' || c === 'W') { const d = groundDepth(L, tx, ty), look = tileLook(L), fx = c === '#' ? fossilAt(tx, ty, d, look) : 0; spr = tileSprite(`g${look}${snowy ? 'f' : ''}${open}.${d}.${v}${fx ? 'x' + fx : ''}`, () => paintGround(open, d, v, look, snowy, fx)); }
     else if (SLOPE[c]) { const look = tileLook(L); spr = tileSprite(`sl${c}${look}${snowy ? 'f' : ''}${open & 14}.${v % 3}`, () => paintSlope(c, open, v, look, snowy)); }
     else if (c === 'K') spr = tileSprite(`t${open}.${v}`, () => paintTrunk(open, v, tx));
     else if (c === 'D') spr = tileSprite(`d${open & 4}`, () => paintGate(open));
@@ -530,6 +531,23 @@ function drawAmberAll(L, cam) {
 // =====================================================================
 const SNOW_RAPTOR = { col: '#e4f1fb', dark: '#86a9c9', fea: '#8fd3ff', belly: '#ffffff' };
 const FROST_PTERO = { dark: '#2f5a7a', mid: '#6fa8d0', light: '#cfeaff' };
+// Eyes: every creature looks at Rex, blinks now and then, opens its eyes wide when he comes close, spins them when dizzy and shows crosses when knocked out
+let EYE = { lx: 0, ly: 0, blink: false, wide: 0, dizzy: false, dead: false };
+function eye(cx, cy, r, pr, col = '#fff') {
+  const R = r * (1 + EYE.wide * 0.3);
+  if (EYE.dead) { ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.3, r * 0.5); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - r * 0.8, cy - r * 0.8); ctx.lineTo(cx + r * 0.8, cy + r * 0.8); ctx.moveTo(cx + r * 0.8, cy - r * 0.8); ctx.lineTo(cx - r * 0.8, cy + r * 0.8); ctx.stroke(); return; }
+  if (EYE.blink) { ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.4, r * 0.55); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.15); ctx.lineTo(cx + r, cy + r * 0.15); ctx.stroke(); return; }
+  circle(cx, cy, R, col);
+  if (EYE.dizzy) { ctx.strokeStyle = INK; ctx.lineWidth = 1.3; ctx.beginPath(); for (let a = 0; a < 9; a += 0.4) { const q = a / 9 * R * 0.85; ctx.lineTo(cx + Math.cos(a + T * 8) * q, cy + Math.sin(a + T * 8) * q); } ctx.stroke(); return; }
+  const off = (R - pr) * 0.85, px = cx + EYE.lx * off, py = cy + EYE.ly * off, pw = pr * (1 - EYE.wide * 0.25);
+  circle(px, py, pw, INK); if (pr >= 1.3) circle(px - pw * 0.3, py - pw * 0.35, pw * 0.32, '#fff');
+}
+function lookAt(e, np) { // aim the eyes (sprites are drawn facing right and mirrored when e.dir < 0); np 0..1 is the notice animation
+  const p = G.p, dx = p.x - e.x, dy = (p.y - p.h * 0.5) - (e.y - e.h * 0.6), n = Math.hypot(dx, dy) || 1;
+  EYE.lx = dx / n * (e.dir < 0 ? -1 : 1); EYE.ly = dy / n; EYE.blink = ((T * 0.8 + (e.ph || 0) * 0.37) % 3.7) < 0.13;
+  EYE.dizzy = e.stun > 0 && !e.knocked; EYE.dead = !!e.knocked; EYE.wide = np < 1 ? Math.sin(np * Math.PI) : 0;
+}
+const NOTICERS = new Set(['weta', 'raptor', 'hog', 'beetle', 'spitter', 'weka', 'snail']); // they hop once when Rex first comes close
 function stunStars(x, y) { for (let i = 0; i < 3; i++) { const a = T * 5 + i * 2.1; drawStar(x + Math.cos(a) * 18, y + Math.sin(a) * 6, 6, '#ffe08a'); } }
 function drawWeta(x, y, s, ph, flip) { // giant wētā: brown armour, spiky hind legs, very long antennae
   ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -s : s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -542,7 +560,7 @@ function drawWeta(x, y, s, ph, flip) { // giant wētā: brown armour, spiky hind
   ctx.strokeStyle = 'rgba(60,30,10,.55)'; ctx.lineWidth = 1.6; for (const sx of [-14, -8, -2]) { ctx.beginPath(); ctx.moveTo(sx, -22); ctx.lineTo(sx + 2, -6); ctx.stroke(); }
   ell(9, -15, 10, 9, 0, INK); ell(9, -15, 8.4, 7.4, 0, '#8a5a2c'); // thorax
   ell(18, -14, 7, 7, 0, INK); ell(18, -14, 5.6, 5.6, 0, '#9a6a36'); // head
-  circle(20, -16, 2.2, '#fff'); circle(20.6, -16, 1.2, INK);
+  eye(20, -16, 2.5, 1.3);
   ctx.strokeStyle = INK; ctx.lineWidth = 1.6; // antennae
   for (const k of [0, 1]) { ctx.beginPath(); ctx.moveTo(20, -19); ctx.quadraticCurveTo(34, -40 - k * 6, 30 + Math.sin(T * 3 + k) * 4, -52 - k * 4); ctx.stroke(); }
   ell(-10, -19, 6, 2.5, -0.2, 'rgba(255,255,255,.3)');
@@ -560,7 +578,7 @@ function drawWeka(x, y, ph, flip, loot, run) {
   ell(-4, -26, 8, 5, -0.3, 'rgba(60,36,16,.45)'); // little wing
   ell(15, -36, 9, 8.5, 0, INK); ell(15, -36, 7.5, 7, 0, '#8a6038'); // head
   ctx.beginPath(); ctx.moveTo(20, -39); ctx.lineTo(36, -35); ctx.lineTo(21, -31); ctx.closePath(); ctx.fillStyle = '#c99a8a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); // strong beak
-  circle(17, -38, 2.6, '#d8302a'); circle(17.5, -38.3, 1.1, INK); // red eye
+  eye(17, -38, 2.9, 1.3, '#d8302a'); // red eye
   if (loot) { glow(36, -33, 18, '255,190,80', 0.6); drawAmber(37, -33, 6.5); }
   ctx.restore();
 }
@@ -583,7 +601,7 @@ function drawSnail(x, y, ph, flip, shell, spin, wig) {
   const st = Math.sin(ph * 2) * 1.5;
   ctx.beginPath(); ctx.moveTo(-26, -1); ctx.quadraticCurveTo(-4, -8 + st, 22, -6); ctx.quadraticCurveTo(30, -10, 30, -20); ctx.quadraticCurveTo(27, -22, 25, -14); ctx.quadraticCurveTo(14, 0, -26, 2); ctx.closePath();
   ctx.fillStyle = vgrad(-20, 2, '#b9c9a0', '#8da174'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-  for (const [ex, ey, a] of [[27, -22, -0.1], [31, -20, 0.5]]) { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex - 1, ey + 4); ctx.lineTo(ex + 4 + Math.sin(T * 3 + a) * 1.5, ey - 9); ctx.stroke(); circle(ex + 4 + Math.sin(T * 3 + a) * 1.5, ey - 10, 3.6, INK); circle(ex + 4.4 + Math.sin(T * 3 + a) * 1.5, ey - 10.4, 2.2, '#fff'); circle(ex + 5, ey - 10.4, 1, INK); }
+  for (const [ex, ey, a] of [[27, -22, -0.1], [31, -20, 0.5]]) { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ex - 1, ey + 4); ctx.lineTo(ex + 4 + Math.sin(T * 3 + a) * 1.5, ey - 9); ctx.stroke(); const sx = ex + 4 + Math.sin(T * 3 + a) * 1.5; circle(sx, ey - 10, 3.6, INK); eye(sx, ey - 10, 2.5, 1.2); }
   ctx.translate(-4, -22 + st * 0.3); drawShell(17, 0.3);
   ctx.restore();
 }
@@ -600,7 +618,7 @@ function drawHog(x, y, ph, flip, dizzy) {
   }
   ell(-2, -15, 19, 13, 0, INK); ell(-2, -15, 16.5, 10.8, 0, vgrad(-26, -4, '#9a6a3c', '#6f4624'));
   ctx.beginPath(); ctx.moveTo(10, -22); ctx.quadraticCurveTo(26, -20, 31, -12); ctx.quadraticCurveTo(24, -6, 10, -8); ctx.closePath(); ctx.fillStyle = '#d9b48a'; ctx.fill(); ctx.lineWidth = 2.6; ctx.strokeStyle = INK; ctx.stroke(); // snout
-  circle(31, -12, 3, INK); circle(17, -17, 2.8, INK); circle(17.6, -17.6, 1, '#fff');
+  circle(31, -12, 3, INK); eye(17, -17, 3.3, 1.7);
   ctx.restore();
 }
 // Schnappfarn: a stalk with a snapping head, grows out of a little hole; prog 0 (hidden) .. 1 (fully up)
@@ -643,10 +661,25 @@ function drawEnemies(L, cam) {
     if (e.gone) continue;
     const x = e.x - cam.x, y = e.y - cam.y; if (x < -120 || x > W + 120) continue;
     const tp = e.tele > 0 && !e.knocked ? clamp(1 - e.tele / ENEMY[e.kind].tele, 0, 1) : -1; // 0..1 while an attack is announced
+    if (e.knocked && e.stomped) { // a stomp: flat as a pancake with crossed eyes for a moment, then a puff
+      const sp = (T - e.koAt) / 0.28; if (sp > 1) continue;
+      lookAt(e, 1); ctx.save(); ctx.translate(x, y); ctx.scale(1.3 + sp * 0.25, 0.42 * (1 - sp * 0.4)); ctx.translate(-x, -y); ctx.globalAlpha = 1 - sp * sp;
+      if (e.kind === 'weta') drawWeta(x, y, 1.25, e.ph, e.dir < 0); else if (e.kind === 'raptor') oRaptor(x, y, 0.5, e.ph, e.dir < 0, SNOW_RAPTOR);
+      else if (e.kind === 'hog') drawHog(x, y, e.ph, e.dir < 0, false); else if (e.kind === 'beetle') drawBeetle(x, y, e.ph, e.dir < 0, false, 0); else if (e.kind === 'spitter') drawSpitter(x, y, e.ph, e.dir < 0, 0, false);
+      else if (e.kind === 'weka') drawWeka(x, y, e.ph, e.dir < 0, 0, false); else if (e.kind === 'snail') drawSnail(x, y, e.ph, e.dir < 0, false, 0, false); else if (e.kind === 'ptero') oPtero(x, y - e.h / 2, 0.62, e.ph, e.dir < 0, FROST_PTERO);
+      ctx.restore(); continue;
+    }
+    if (e.seenAt == null && !e.knocked && Math.abs(G.p.x - e.x) < 340 && Math.abs(G.p.y - e.y) < 300) e.seenAt = T; // the first time Rex comes close
+    const np = e.seenAt != null ? clamp((T - e.seenAt) / 0.5, 0, 1) : 1, noticing = np < 1 && NOTICERS.has(e.kind) && !e.knocked && !(e.tele > 0);
+    lookAt(e, noticing ? np : 1);
+    if (e.onGround && e._air) e.landAt = T; e._air = !e.onGround && e.kind !== 'ptero' && e.kind !== 'plant' && e.kind !== 'snowball';
+    const lp = e.landAt ? clamp(1 - (T - e.landAt) / 0.16, 0, 1) : 0, air = e._air ? clamp(Math.abs(e.vy) / 700, 0, 1) : 0; // stretch while hopping, squash on landing
     ctx.save();
     if (e.knocked) { ctx.translate(x, y - e.h / 2); ctx.rotate(e.spin); ctx.scale(1, -1); ctx.translate(-x, -(y - e.h / 2)); }
     else if (e.kind !== 'ptero') ell(x, y + 2, e.w * 0.45, 4, 0, 'rgba(0,0,0,.2)'); // flyers cast no ground shadow
     if (tp >= 0) glow(x, y - e.h / 2, 80, '255,70,50', 0.3 + 0.25 * Math.sin(T * 30)); // red: an attack is coming
+    if (noticing) ctx.translate(0, -Math.sin(np * Math.PI) * 9); // a startled hop
+    if ((lp > 0 || air > 0) && !e.knocked && e.kind !== 'ptero') { ctx.translate(x, y); ctx.scale(1 + lp * 0.2 - air * 0.12, 1 - lp * 0.22 + air * 0.2); ctx.translate(-x, -y); }
     if (e.stun > 0 && !e.knocked) { ctx.translate(x, y); ctx.rotate(Math.sin(T * 18) * 0.06); ctx.translate(-x, -y); } // dizzy
     else if (tp >= 0 && e.kind !== 'ptero') { ctx.translate(x, y); ctx.scale(1 + 0.1 * tp, 1 - 0.14 * tp); ctx.translate(-x, -y); } // crouch before the attack
     else if (e.kind === 'raptor' && e.st === 'rest') { ctx.translate(x, y); ctx.rotate(0.05 + Math.sin(T * 14) * 0.02); ctx.translate(-x, -y); } // panting after a charge
@@ -678,7 +711,7 @@ function drawBeetle(x, y, ph, flip, dizzy, clonk) {
   ctx.beginPath(); ctx.arc(0, -20, 14, 3.6, 5.2); ctx.stroke();
   ell(-8, -27, 8, 3, -0.4, `rgba(255,255,255,${0.55 + clonk * 1.2})`); // shine (flashes on a Klong)
   ell(23, -12, 9, 7.5, 0, INK); ell(23, -12, 7.4, 5.8, 0, '#3f4f66'); // head under the rim
-  circle(26, -14, 2.6, '#fff'); circle(26.6, -14, 1.2, INK);
+  eye(26, -14, 2.8, 1.3);
   ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(27, -17); ctx.quadraticCurveTo(34, -26, 36 + Math.sin(T * 4) * 2, -27); ctx.stroke();
   ctx.restore();
 }
@@ -694,7 +727,7 @@ function drawSpitter(x, y, ph, flip, prog, dizzy) {
   const sw = 1 + prog * 0.6; // swelling cheek
   ell(20, -17, 12 * sw, 11 * sw, 0, INK); ell(20, -17, 10 * sw, 9 * sw, 0, vgrad(-28, -6, prog > 0 ? '#e8fbff' : '#b9dcf1', '#7fb6dc'));
   if (prog > 0) glow(26, -17, 26 * sw, '190,235,255', 0.35 + prog * 0.4);
-  ell(15, -30, 7, 7, 0, INK); circle(15, -30, 5.4, '#fff'); circle(16.2, -30, 2.6, dizzy ? '#7a8aa0' : INK); // big eye
+  ell(15, -30, 7, 7, 0, INK); eye(15, -30, 5.4, 2.6); // big eye
   ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(24, -13); ctx.lineTo(32 + prog * 3, -13); ctx.stroke(); // mouth
   ctx.restore();
 }
@@ -789,6 +822,7 @@ function drawPlay() {
   drawSetPieces(cam, false);
   drawItems(L, cam, true); // still rising out of their block: behind it
   drawTiles(L, cam);
+  drawProps(L, cam);
   drawPlats(L, cam);
   drawSprings(L, cam);
   drawBowls(L, cam);

@@ -66,7 +66,7 @@ function storyBeat() {
   else if (save.done['w1-f'] && !save.story.thaw && !mapS.thaw) startThaw();
 }
 // The thaw: Götti talks, the Glutstein flies to the Feuerherz, a wave of warmth spreads over the island from the volcano, Götti and the others talk.
-const THAW = { fly: 1.7, wave: 3.4, from: [836, 118], to: [810, 44], ctrl: [690, 10], radius: 1180 };
+const THAW = { fly: 1.7, wave: 3.4, from: [836, 118], to: [VOLCANO.x, VOLCANO.y], ctrl: [650, 14], radius: 1180 };
 function startThaw() {
   mapS.thaw = { phase: 'talk1', t: 0 };
   openDialog('thaw1', () => { mapS.thaw.phase = 'fly'; mapS.thaw.t = 0; });
@@ -147,42 +147,6 @@ function stepMap(dt, raw) {
 
 // ---------- drawing ----------
 let mapCache = null;
-function paintMapArt(g, warm) { // the island, painted once per look: sea, beach, fern forest, the volcano. cold = Frostzahn's winter, warm = after the first Glutstein is back
-  g.fillStyle = warm ? vgrad(0, H, '#2f8fc4', '#4fb2d8', '#2a7fb4') : vgrad(0, H, '#5d86a6', '#8db4cc', '#56809f'); g.fillRect(0, 0, W, H);
-  if (!warm) for (let i = 0; i < 26; i++) { const x = hash(i * 6.1) * W, y = hash(i * 2.3 + 5) * H; g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(x, y, 16 + hash(i) * 22, 6 + hash(i * 3) * 5, hash(i) - 0.5, 0, 7); g.fill(); } // ice floes
-  for (let i = 0; i < 60; i++) { const x = hash(i * 3.3) * W, y = hash(i * 7.7) * H; g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8, 0.2, Math.PI - 0.2); g.stroke(); }
-  const island = (pad, col) => {
-    g.beginPath();
-    for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) {
-      const r = 1 + 0.06 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 11), x = 480 + Math.cos(a) * (440 + pad) * r, y = 300 + Math.sin(a) * (230 + pad) * r;
-      a === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
-    }
-    g.closePath(); g.fillStyle = col; g.fill();
-  };
-  island(26, 'rgba(255,255,255,.35)'); island(16, warm ? '#f1dc9e' : '#e4ecf2'); island(0, warm ? vgrad(60, 540, '#7cc46a', '#4f9e4c', '#3e8642') : vgrad(60, 540, '#a9c8b4', '#7fa790', '#6a917c'));
-  // volcano with the grey Feuerherz (top right, far away)
-  g.beginPath(); g.moveTo(700, 130); g.lineTo(790, 30); g.lineTo(830, 30); g.lineTo(920, 130); g.closePath(); g.fillStyle = warm ? vgrad(30, 130, '#b0705a', '#7a4a3c') : vgrad(30, 130, '#9a8f8a', '#6f6560'); g.fill();
-  g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
-  if (!warm) { g.beginPath(); g.moveTo(790, 30); g.lineTo(800, 48); g.lineTo(812, 38); g.lineTo(822, 50); g.lineTo(830, 30); g.closePath(); g.fillStyle = '#ffffff'; g.fill(); } // snow cap: the island is freezing
-  else { const old = ctx; ctx = g; try { glow(810, 34, 70, '255,150,50', 0.75); } finally { ctx = old; } g.beginPath(); g.ellipse(810, 31, 22, 6, 0, 0, 7); g.fillStyle = '#ffb02e'; g.fill(); g.lineWidth = 2; g.stroke(); } // the Feuerherz glows in the crater
-  // fern forest: clumps of round crowns, darker towards the south
-  for (let i = 0; i < 140; i++) {
-    const x = 90 + hash(i * 5.1) * 780, y = 120 + hash(i * 8.9) * 340, r = 14 + hash(i * 2.7) * 12;
-    if (MAP_NODES.some(n => Math.hypot(n.x - x, n.y - y) < 60) || (x > 690 && y < 150)) continue;
-    let near = false; for (let a = 0; a < MAIN_N - 1 && !near; a++) for (let t = 0; t <= 1; t += 0.1) { const pt = pathPoint(a, t); if (Math.hypot(pt.x - x, pt.y - y) < 36) { near = true; break; } }
-    if (near) continue;
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(x + 4, y + r * 0.7, r, r * 0.4, 0, 0, 7); g.fill();
-    const c = ['#2f7a3e', '#3a8c46', '#46a050'][i % 3];
-    g.fillStyle = INK; g.beginPath(); g.arc(x, y, r + 2, 0, 7); g.fill();
-    g.fillStyle = warm ? c : shade(c, 0.9); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.arc(x - r * 0.3, y - r * 0.35, r * 0.45, 0, 7); g.fill();
-    if (!warm) { g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.ellipse(x - r * 0.1, y - r * 0.5, r * 0.75, r * 0.38, -0.1, 0, 7); g.fill(); } // snow on the crown
-    else if (i % 7 === 0) { g.fillStyle = ['#ff7a8a', '#ffd34d', '#fff'][i % 3]; for (const [dx, dy] of [[-0.5, 0.2], [0.3, -0.1], [0.1, 0.5]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, 2.4, 0, 7); g.fill(); } } // a few flowers
-  }
-  // snow drifts: Frostzahn's cold has reached the island
-  const drifts = warm ? 0 : 44;
-  for (let i = 0; i < drifts; i++) { const x = 100 + hash(i * 9.3) * 760, y = 130 + hash(i * 4.1) * 340; g.fillStyle = 'rgba(255,255,255,.62)'; g.beginPath(); g.ellipse(x, y, 16 + hash(i) * 22, 5 + hash(i * 2) * 3, 0, 0, 7); g.fill(); }
-}
 function drawMap() {
   const k = Math.min(2, SC * DPR);
   if (!mapCache || mapCache.k !== k) {
@@ -196,6 +160,7 @@ function drawMap() {
     ctx.save(); ctx.beginPath(); ctx.arc(THAW.to[0], THAW.to[1], r, 0, Math.PI * 2); ctx.clip(); ctx.drawImage(mapCache.warm, 0, 0, W, H); ctx.restore();
     ctx.lineWidth = 8; ctx.strokeStyle = `rgba(255,214,120,${0.7 * (1 - wave)})`; ctx.beginPath(); ctx.arc(THAW.to[0], THAW.to[1], r, 0, Math.PI * 2); ctx.stroke();
   }
+  drawMapLife(warmNow || wave > 0.5);
   // the path: solid between open plates, faint dots towards locked ones
   for (let b = MAIN_N; b < MAP_NODES.length; b++) if (nodeOpen(b)) { // side paths
     const fresh = mapS.unlock === b ? clamp(mapS.unlockT / 0.7, 0, 1) : 1;
