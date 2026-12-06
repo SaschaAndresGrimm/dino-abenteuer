@@ -42,9 +42,10 @@ function palm(x, y, hgt, lean, col, dark, s = 1) {
 }
 function drawBackdrop(cam) {
   if (G.L.theme === 'cave') { drawCaveBackdrop(cam); return; }
-  const fort = G.L.theme === 'fort', look = lookFor(G.def);
-  ctx.fillStyle = fort ? vgrad(0, H, '#6f8aa6', '#b9c9d6', '#e6ecef') : vgrad(0, H, ...look.sky); ctx.fillRect(0, 0, W, H);
-  if (fort) { glow(800, 90, 150, '230,240,255', 0.35); circle(800, 90, 30, '#eef4ff'); } else if (look.sun) { const su = look.sun; glow(su.x, su.y, su.r * 4.4, su.glow, su.a); circle(su.x, su.y, su.r, su.col); }
+  if (G.L.theme === 'fort') { drawFortBackdrop(cam); drawSnow(0.5); return; } // js/fortart.js: Frostzahn's castle at dusk
+  const look = lookFor(G.def);
+  ctx.fillStyle = vgrad(0, H, ...look.sky); ctx.fillRect(0, 0, W, H);
+  if (look.sun) { const su = look.sun; glow(su.x, su.y, su.r * 4.4, su.glow, su.a); circle(su.x, su.y, su.r, su.col); }
   if (look.clouds !== false) for (let i = 0; i < 6; i++) { // clouds drift slowly on their own and with a little parallax
     const span = W + 400, x = ((hash(i * 4.4) * span - cam.x * 0.06 - T * (6 + i * 2)) % span + span) % span - 200, y = 50 + hash(i * 9.1) * 120 - cam.y * 0.04, s = 0.7 + hash(i * 2.2) * 0.6;
     cloud(x, y, s, look.cloudCol);
@@ -54,30 +55,10 @@ function drawBackdrop(cam) {
     const c = bgCache.layers[i], ox = -((cam.x * Lr.f) % LP), oy = 70 - cam.y * Lr.fy; // layers sit a bit lower; the camera range is small
     for (let x = ox; x < W; x += LP) ctx.drawImage(c, x, oy, LP, H);
     if (oy > 0) { ctx.fillStyle = Lr.fill; ctx.fillRect(0, oy + H - 1, W, 2); }
-    if (fort && i === 1) fortBackWall(cam); // the fortress walls stand between the far hills and the near jungle
   });
-  if (!fort && look.fx) drawLookFx(look.fx, cam);
-  if (fort) { ctx.fillStyle = 'rgba(70,95,125,.28)'; ctx.fillRect(0, 0, W, H); drawSnow(0.5); } // Frostzahn's cold: a blue-grey veil and snow
+  if (look.fx) drawLookFx(look.fx, cam);
   const frost = frostAmount(G.def); // the jungle levels get colder towards his fortress, until the first Glutstein is back
   if (frost > 0) { ctx.fillStyle = `rgba(140,180,225,${0.34 * frost})`; ctx.fillRect(0, 0, W, H); drawSnow(0.15 + 0.35 * frost); }
-}
-// Fern fortress: a grey stone wall with towers and frost flags, slow parallax
-function fortBackWall(cam) {
-  const f = 0.38, span = 640, oy = 250 - cam.y * 0.15;
-  for (let i = -1; i < 3; i++) {
-    const x = i * span - ((cam.x * f) % span);
-    ctx.fillStyle = '#7d8290'; ctx.fillRect(x, oy, span, H);
-    for (let b = 0; b < span; b += 40) ctx.fillRect(x + b, oy - 18, 24, 20); // battlements
-    ctx.fillStyle = '#6c7180';
-    for (let r = 0; r < 8; r++) for (let b = (r % 2) * 30; b < span; b += 60) ctx.fillRect(x + b, oy + 12 + r * 26, 56, 2.5); // brick lines
-    for (const tx of [120, 460]) { // towers with a frost flag
-      ctx.fillStyle = '#878c9a'; ctx.fillRect(x + tx - 40, oy - 90, 80, H); for (let b = -40; b < 40; b += 26) ctx.fillRect(x + tx + b, oy - 110, 16, 22);
-      ctx.fillStyle = '#3a3f4c'; rr(x + tx - 12, oy - 60, 24, 34, 12); ctx.fill();
-      ctx.strokeStyle = '#4a4f5c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + tx, oy - 110); ctx.lineTo(x + tx, oy - 150); ctx.stroke();
-      const w = Math.sin(T * 3 + tx) * 3; ctx.fillStyle = '#9fd8ff'; ctx.beginPath(); ctx.moveTo(x + tx, oy - 150); ctx.quadraticCurveTo(x + tx + 16, oy - 146 + w, x + tx + 30, oy - 140); ctx.quadraticCurveTo(x + tx + 16, oy - 134 - w, x + tx, oy - 130); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillRect(x + tx - 40, oy - 92, 80, 5);
-    }
-  }
 }
 // Glow-worm cave (a preview of world 2): dark rock, blue-green glow-worms with silk threads, rock teeth in two parallax layers
 function drawCaveBackdrop(cam) {

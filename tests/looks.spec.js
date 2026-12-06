@@ -27,7 +27,7 @@ test('every level draws cold and thawed, each look paints all its layers', async
     for (const thaw of [false, true]) for (const l of LEVELS) {
       __game.restartSave({ story: { intro: true, thaw } }); __game.start(l.id); __game.steps(10);
       try { draw(); } catch (e) { out.push(`${l.id}: ${e}`); }
-      const lk = lookFor(l); if (l.theme !== 'fort' && (!bgCache || bgCache.id !== lk.id || bgCache.layers.length !== lk.layers.length)) out.push(`${l.id}: layers not painted`);
+      const lk = lookFor(l); if (l.theme !== 'fort' && l.theme !== 'cave' && (!bgCache || bgCache.id !== lk.id || bgCache.layers.length !== lk.layers.length)) out.push(`${l.id}: layers not painted`);
     }
     return out;
   });
