@@ -95,6 +95,32 @@ test('big Rex shrinks instead of losing a heart', async ({ page }) => {
   expect(r).toEqual({ big: false, h: r.small, hearts: r.max, max: r.max, small: r.small });
 });
 
+test('a fall costs a heart; the last heart lost is a knock-out that puts back the loose amber picked up since the checkpoint', async ({ page }) => {
+  await customMap(page, [
+    '                         ',
+    '                         ',
+    '                         ',
+    '                         ',
+    '  Po C oo                ',
+    '##########   ############',
+  ]);
+  const r = await page.evaluate(() => {
+    const g = __game.G; __game.input({ x: 1 }); let n = 0;
+    while (g.falls === 0 && n++ < 600) __game.steps(1); // picks up the amber before and after the checkpoint, then runs into the pit
+    const got = g.amber, cp = g.L.cps[0].on;
+    __game.input({}); __game.steps(80);
+    const afterFall = { hearts: g.hearts, amber: g.amber, kos: g.kos };
+    g.hearts = 1; __game.input({ x: 1 }); n = 0;
+    while (g.falls === 1 && n++ < 600) __game.steps(1); // the last heart goes in the pit
+    __game.input({}); __game.steps(80);
+    return { got, cp, afterFall, max: g.maxH, kos: g.kos, hearts: g.hearts, amber: g.amber, back: g.L.amber.filter(a => !a.got).length };
+  });
+  expect(r.got).toBe(3); expect(r.cp).toBe(true);
+  expect(r.afterFall).toEqual({ hearts: r.max - 1, amber: 3, kos: 0 }); // a plain fall keeps the amber
+  expect(r.kos).toBe(1); expect(r.hearts).toBe(r.max);
+  expect(r.amber).toBe(1); expect(r.back).toBe(2); // the two after the checkpoint lie in their place again
+});
+
 test('out of hearts: back to the checkpoint with full hearts', async ({ page }) => {
   await customMap(page, [
     '                    ',
@@ -131,8 +157,9 @@ test('enemies turn at ledges and walls instead of walking off', async ({ page })
     '#########################',
   ]);
   const r = await page.evaluate(() => {
-    const g = __game.G; __game.input({}); __game.steps(60 * 12);
-    return g.L.enemies.map(e => ({ kind: e.kind, gone: e.gone, ty: Math.round(e.y / 48) }));
+    const g = __game.G, low = g.L.enemies.map(() => 0); __game.input({});
+    for (let i = 0; i < 60 * 12; i++) { __game.steps(1); g.L.enemies.forEach((e, j) => { low[j] = Math.max(low[j], e.y); }); } // the lowest point each one reached (a wētā is often mid-hop)
+    return g.L.enemies.map((e, j) => ({ kind: e.kind, gone: e.gone, ty: Math.round(low[j] / 48) }));
   });
   for (const e of r) expect(e, JSON.stringify(e)).toMatchObject({ gone: false, ty: 4 });
 });

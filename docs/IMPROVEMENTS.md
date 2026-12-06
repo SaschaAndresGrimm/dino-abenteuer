@@ -167,3 +167,31 @@ Then the rest of the list (fixed):
 - **The snow raptor vanished against the frost.** It is a mid-tone ice blue with dark slate stripes and bright blue feathers now.
 - **Decor icicles looked like Zack's.** They are short, round-tipped drips in threes (a melting drop now and then), and none hang
   over a floor 1-2 rows below, so no tunnel or low passage has "spikes" over Rex's head.
+
+## Sixth review (December 2026): gameplay too easy, predictable, boring
+
+Measured before changing anything: the level bot (run right, jump at walls, gaps and anything in front) finished 1-1 to 1-4 in
+30-40 s each with 0-2 hits of 3 hearts and no falls, even with the roar switched off. In 1-2 only 9 of 244 columns were pits.
+The levels had all the toolbox pieces, but the main path did not ask for them: long flat stretches with the enemies in single file
+(1-4 cols 55-145, 1-2 cols 33-67, 1-1 cols 80-130, 1-3's whole forest floor), a canopy crossed by jumping trunk to trunk (the planks
+were optional), a chase over flat ground, and nothing at stake (a fall cost nothing, out of hearts cost nothing).
+
+What changed:
+1. **Stakes.** A fall costs a heart; running out of hearts puts the loose amber collected since the checkpoint back in its place.
+   Still no game over, and the medals are unchanged.
+2. **Timed switches (1-4).** The switch turns blue for 6 s and flips back by itself, with ticks, blinking blocks and a clock. Switch
+   puzzles became races ("when?" instead of "where?"). 1-4 is rebuilt around them: a safe intro wall, a long bridge with a blue stair to
+   a Glutfunke, a race with a raptor penned behind the wall it opens, a bowling alley for the snail shell, the floor switch with blue
+   islands, and a last race under a spitter.
+3. **Sections that ask for the level's idea.** 1-2: a snowball hill (balls roll down the slope Rex climbs, a raptor in the valley for
+   a slide) and a real downhill chase (plateau, slope, pits, a hill, a cannon firing from ahead). 1-3: the forest floor is a gauntlet:
+   a pit only the plank crosses, a spitter lobbing at the rider, dry branches over a second pit. 1-1: a pit too wide to jump with a
+   fern at its bottom.
+4. **Livelier enemies.** Raptors walk and charge faster and rest less, wētās hop more often and see further, pteros swoop again sooner,
+   spitters fire more often, hedgehogs and beetles walk faster, cannons fire more often. Telegraphs stay readable (0.5 s and more).
+   Found on the way: a wētā could hop off a ledge when the edge was within one hop (`hopSafe` now checks the landing spot), and the
+   fortress tower entry needed a jump at an exact spot (a stone step now).
+
+After: the bot takes 0-3 hits per level (from the things placed to hit it: snowballs on the hill and in the chase, the spitter, the
+ptero), and without the roar it gets knocked out in 1-2 and 1-4. Not done: the 1-3 canopy can still be crossed trunk to trunk; tune
+`switchTime`, `ENEMY` and the new gaps after play-testing with Oli and Fabio.

@@ -16,10 +16,10 @@ test('the raptor crouches with a warning, charges in a straight line, pants and 
       __game.steps(1); g.p.x = Math.min(g.p.x, e.x - 5 * 48); g.p.vx = 0; // keep Rex out of the way
       seen[e.st] = (seen[e.st] || 0) + 1; if (e.st === 'tele' && teleVx === null) teleVx = e.vx; if (e.st === 'charge') chargeVx = Math.max(chargeVx, Math.abs(e.vx));
     }
-    return { seen, teleVx, chargeVx, tele: ENEMY.raptor.tele };
+    return { seen, teleVx, chargeVx, tele: ENEMY.raptor.tele, charge: ENEMY.raptor.charge };
   });
   expect(r.seen.tele).toBeGreaterThan(20); expect(r.teleVx).toBe(0); // it stands still while it warns
-  expect(r.chargeVx).toBe(330); expect(r.seen.charge).toBeGreaterThan(10); expect(r.seen.rest).toBeGreaterThan(10); expect(r.seen.patrol).toBeGreaterThan(10);
+  expect(r.chargeVx).toBe(r.charge); expect(r.seen.charge).toBeGreaterThan(10); expect(r.seen.rest).toBeGreaterThan(10); expect(r.seen.patrol).toBeGreaterThan(10);
 });
 
 test('a charging raptor stops at a ledge and a roar cancels the charge', async ({ page }) => {

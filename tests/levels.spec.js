@@ -78,14 +78,16 @@ function playBot(li) {
     const isSw = c => c === 'N' || c === 'n', fx = Math.floor(p.x / T_), fy = Math.floor((p.y + 4) / T_);
     let blocked = false;
     for (let k = 1; k <= 2 && !blocked; k++) for (let ty = Math.floor((p.y - p.h + 4) / T_); ty <= Math.floor((p.y - 4) / T_); ty++) if (isSw(tileC(fx + k, ty)) && solid((fx + k) * T_ + 2, ty * T_ + 2)) blocked = true;
-    for (let k = 1; k <= 2 && !blocked; k++) if (isSw(tileC(fx + k, fy)) && !solid((fx + k) * T_ + 2, fy * T_ + 2)) blocked = true;
+    if (p.onGround) for (let k = 1; k <= 2 && !blocked; k++) if (isSw(tileC(fx + k, fy)) && !solid((fx + k) * T_ + 2, fy * T_ + 2)) blocked = true; // a ghost bridge in the floor ahead
+    if (p.onGround && L.swT > 0 && L.swT < 3 && tileC(fx, fy) !== 'n') for (let k = 1; k <= 2 && !blocked; k++) if (tileC(fx + k, fy) === 'n') blocked = true; // a timed bridge ahead and the clock nearly out: start it over first
     if (!blocked && !g.swGoal) return null;
     if (!g.swGoal) {
       let best = null;
       for (let ty = 0; ty < L.grid.length; ty++) for (let tx = fx - 14; tx <= fx + 14; tx++) if (tileC(tx, ty) === 'X' && ty <= fy && ty >= fy - 6) { const d = Math.abs(tx - fx); if (!best || d < best.d) best = { tx, ty, d, sw: L.sw }; }
       if (!best) return null; g.swGoal = best;
     }
-    const q = g.swGoal; if (L.sw !== q.sw) { g.swGoal = null; return null; } // flipped
+    const q = g.swGoal, swT = L.swT || 0; if (L.sw !== q.sw || swT > (q.swT || 0) + 0.05) { g.swGoal = null; return null; } // flipped (or a timed switch's clock started over)
+    q.swT = swT;
     const dx = q.tx * T_ + T_ / 2 - p.x;
     if (q.ty === fy || p.y <= q.ty * T_ + 2) { // a switch in the floor (or Rex is above it): jump and Stampfer onto it
       if (p.onGround) return Math.abs(dx) < 70 ? { x: 0, jump: true, jumpEdge: true } : { x: Math.sign(dx) || 1 };
@@ -97,7 +99,8 @@ function playBot(li) {
   };
   // Stampfer plug: a brittle floor (B) in the ground row ahead. Walk onto its middle, jump, Stampfer through it; the tunnel rule crawls on.
   const plugBot = () => {
-    const p = g.p, fx = Math.floor(p.x / T_), fy = Math.floor((p.y + 4) / T_);
+    const p = g.p, fx = Math.floor(p.x / T_); let fy = Math.floor((p.y + 4) / T_);
+    if (!p.onGround) while (fy < g.L.h && !stand(p.x, fy * T_ + 4)) fy++; // in the air: the floor Rex will come down on
     let tx = -1; for (let k = 0; k <= 6 && tx < 0; k++) if (tileC(fx + k, fy) === 'B') tx = fx + k;
     if (tx < 0) return null;
     let x1 = tx; while (tileC(x1 + 1, fy) === 'B') x1++;
@@ -106,6 +109,24 @@ function playBot(li) {
     if (p.onGround) return Math.abs(dx) > 14 ? { x: Math.sign(dx), run: false } : { x: 0, jump: true, jumpEdge: true };
     if (Math.abs(dx) < 14 && p.vy > -150) return { down: true };
     return { x: Math.abs(dx) > 4 ? Math.sign(dx) : 0, jump: true };
+  };
+  // Moving planks (H) over a gap too wide to jump: walk to the lip, wait until the plank is back at its start, step on, ride it
+  // (staying in its middle) and jump off as soon as the far side is within 2.5 tiles of its front (a standing jump covers 3).
+  const plankBot = () => {
+    const p = g.p, L = g.L, pl = p.plat;
+    if (pl && pl.kind === 'H') {
+      const front = pl.x + pl.w; let land = false;
+      for (let k = 0; k <= 2.5 * T_; k += 12) if (stand(front + k, pl.y + 4)) land = true;
+      if (land) return { x: 1, run: true, jump: true, jumpEdge: true };
+      const mid = pl.x + pl.w / 2 - p.x; return { x: Math.abs(mid) > 8 ? Math.sign(mid) : 0 };
+    }
+    if (!p.onGround) return null;
+    const q = L.plats.find(o => o.kind === 'H' && o.x0 >= p.x - T_ && o.x0 < p.x + 3 * T_ && Math.abs(o.y0 - p.y) < 8);
+    if (!q) return null;
+    let far = 0; while (far < 12 && !stand(q.x0 + far * T_ + 24, q.y0 + 4)) far++;
+    if (far < 11) return null; // a gap the bot can jump: no need to wait
+    if (p.x + p.w / 2 < q.x0 - 6) return { x: 1 }; // to the lip
+    return q.x - q.x0 < 40 && q.dir > 0 ? { x: 1 } : { x: 0 }; // follow the plank out as it leaves the lip (Rex walks faster than it moves), else wait
   };
   // Ice door: ice (I) in the ground row within 5 tiles. Without fire go back to the fire bowl; with fire stand a few tiles away and shoot until there is a gap.
   let fireCd = 0;
@@ -125,7 +146,7 @@ function playBot(li) {
   while (!g.done && steps < 60 * 180) {
     const fight = g.boss && bossBot();
     if (fight) { __game.input(fight); hold--; __game.steps(1); steps++; continue; }
-    const gad = swBot() || fernBot() || plugBot() || fireBot();
+    const gad = swBot() || plankBot() || fernBot() || plugBot() || fireBot();
     if (gad) { __game.input(gad); hold = 0; __game.steps(1); steps++; continue; }
     const p = g.p, ahead = p.x + p.w / 2 + 40;
     // a hedgehog is roared at (wait until the roar is ready); a snapping fern is passed while it is down
@@ -136,7 +157,7 @@ function playBot(li) {
     if (stuck > 20) { back = 40; stuck = 0; } // pressed against a wall: back off and take a run-up
     if (back > 0) { back--; __game.input({ x: -1 }); __game.steps(1); steps++; continue; }
     // a low tunnel (free at the feet, solid at head height): duck and crawl through, stay down until there is room to stand
-    const tunnel = p.onGround && ((!solid(ahead, p.y - 10) && solid(ahead, p.y - p.h + 10)) || (p.duck && !roomToStand(g.L, p)));
+    const tunnel = p.onGround && ((!solid(ahead, p.y - 10) && !solid(ahead + T_, p.y - 10) && solid(ahead, p.y - p.h + 10)) || (p.duck && !roomToStand(g.L, p))); // a nook with a stone in it is no tunnel
     if (tunnel) { __game.input({ x: 1, down: true }); hold = 0; __game.steps(1); steps++; continue; }
     const wall = solid(ahead, p.y - 10) || solid(ahead, p.y - p.h + 10);
     const gap = p.onGround && !stand(p.x + p.w / 2 + 24, p.y + 4) && !stand(p.x + p.w / 2 + 70, p.y + 4);

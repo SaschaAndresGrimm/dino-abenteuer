@@ -43,5 +43,5 @@ Sound for every action, music per world, small reactions everywhere, a camera th
 
 ## Rules that stay
 - The main path never needs a move the player has not been taught, and every new thing is introduced safely (step 1 above).
-- No game over: hearts refill at the checkpoint; falling costs no heart.
+- No game over: hearts refill at the checkpoint. A fall costs a heart, and running out of hearts puts the amber collected since the checkpoint back in its place: losing costs something, but never progress.
 - The level bot in `tests/levels.spec.js` must still finish every level. Teach it the new mechanic rather than designing the mechanic away.

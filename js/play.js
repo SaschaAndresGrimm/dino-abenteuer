@@ -194,7 +194,7 @@ function startLevel(li) { // li: index into LEVELS, or a level definition (tests
   const level = parseLevel(def), L = level.areas[0];
   const p = newPlayer(L.start.x, L.start.y);
   G = { li, def, level, area: 0, L, p, sparks: new Array(level.sparkTotal).fill(false), set: newSetPieces(def), skills: def.skills || ALL_SKILLS, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], spits: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
-    cp: { x: L.start.x, y: L.start.y, area: 0 }, fallT: 0, done: 0, paused: false, warp: null, sign: null, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
+    cp: { x: L.start.x, y: L.start.y, area: 0, t: 0 }, fallT: 0, done: 0, paused: false, warp: null, sign: null, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
     cam: { x: 0, y: 0, look: 110 } };
   if (def.boss) G.boss = newBoss(def.boss, L);
   snapCamera();
@@ -291,6 +291,7 @@ function stepPlay(dt, raw) {
     sparkPickups(L, p);
   }
   updatePlats(dt);
+  updateSwitchClock(dt);
   updateSprings(dt);
   updateCannons(dt);
   updateSetPieces(dt);
@@ -311,7 +312,7 @@ function pickups() {
   for (const a of L.amber) {
     if (a.got) continue;
     if (overlap(box, { x: a.x - 14, y: a.y - 14, w: 28, h: 28 })) {
-      a.got = true; G.amber++; SFX.amber(G.amber); burst(a.x, a.y, 6, ['#ffe08a', '#ffa520', '#fff'], 160, 200, 5, 0.4); flyAmber(a.x, a.y);
+      a.got = true; a.gotAt = G.t; G.amber++; SFX.amber(G.amber); burst(a.x, a.y, 6, ['#ffe08a', '#ffa520', '#fff'], 160, 200, 5, 0.4); flyAmber(a.x, a.y);
     }
   }
   for (const b of L.bowls) { // a Feuerschale gives Feuer-Rex again whenever he has lost the fire (never a softlock at a fire gate)
@@ -320,7 +321,7 @@ function pickups() {
   }
   for (const c of L.cps) {
     if (!c.on && Math.abs(p.x - c.x) < 40 && p.y > c.y - 140 && p.y <= c.y + 4) {
-      c.on = true; c.at = G.t; G.cp = { x: c.x, y: c.y, area: G.area }; SFX.checkpoint(); toast('Zwischenstopp!', '#9fe3a0');
+      c.on = true; c.at = G.t; G.cp = { x: c.x, y: c.y, area: G.area, t: G.t }; SFX.checkpoint(); toast('Zwischenstopp!', '#9fe3a0');
       burst(c.x, c.y - 90, 14, ['#7fd67a', '#ffe08a', '#fff'], 220, 400, 6, 0.7);
       for (let i = 0; i < 2; i++) G.rings.push({ x: c.x, y: c.y - 128, r: 8, t: 0.6, delay: 0.35 + i * 0.12 }); // the flag reaches the top: the knob flashes
     }
@@ -332,9 +333,19 @@ function pickups() {
 const GOALBAR = { period: 1.7, lo: 22, hi: 150, thick: 18, bonus: 5 };
 function goalBarY(goal, t) { return goal.y - GOALBAR.lo - (GOALBAR.hi - GOALBAR.lo) * (0.5 - 0.5 * Math.cos(t / GOALBAR.period * Math.PI * 2)); }
 
-// Falling into a pit costs no heart (and keeps the Glut-Ei): Rex just comes back at the last checkpoint.
+// Falling into a pit (or the icy water) costs a heart; Rex comes back at the last checkpoint and keeps the Glut-Ei and the fire.
+// The last heart lost this way is a knock-out like any other (see respawn).
 function fellOut() {
   G.sign = null; G.fallT = FALL_RESPAWN; G.falls++; G.chain = 0; SFX.fall();
+  G.hearts--; if (G.hearts <= 0) { G.hearts = 0; G.ko = true; G.kos++; }
+}
+// A knock-out puts the loose amber Rex picked up since the checkpoint back in its place (amber from blocks, stomps and trees stays):
+// no game over, but running out of hearts costs something. Returns how many went back.
+function returnAmber() {
+  let n = 0;
+  for (const A of G.level.areas) for (const a of A.amber) if (a.got && a.gotAt >= G.cp.t) { a.got = false; n++; }
+  G.amber = Math.max(0, G.amber - n);
+  return n;
 }
 function respawn() {
   releaseHeld('set');
@@ -342,11 +353,11 @@ function respawn() {
   const p = G.p, big = p.big && !G.ko, fire = p.fire && !G.ko, feather = p.feather && !G.ko;
   if (G.cp.area !== G.area) setArea(G.cp.area);
   Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.feather = feather; p.inv = 1;
-  if (G.ko) { G.hearts = G.maxH; G.ko = false; }
+  if (G.ko) { G.hearts = G.maxH; G.ko = false; if (returnAmber()) toast('Der Bernstein liegt wieder an seinem Platz.', '#ffe08a'); }
   if (G.boss) bossRespawn();
   resetWeka(G.L); resetShells(G.L); resetEnemyStates(G.L);
   for (const A of G.level.areas) { resetPlats(A); clearSpawned(A); }
-  resetSetPieces();
+  resetSetPieces(); resetSwitches();
   snapCamera();
 }
 // A hit: fire Rex loses the fire, big Rex shrinks back (no heart lost either time), small Rex loses a heart;

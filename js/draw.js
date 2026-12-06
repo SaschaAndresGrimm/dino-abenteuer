@@ -1072,6 +1072,7 @@ function drawHud() {
   }
   let hx = 174 + 22 + G.maxH * 34 + 10;
   if (G.sparks.length) { rr(hx, 12, 18 + G.sparks.length * 34, 44, 22); ctx.fillStyle = 'rgba(0,0,0,.42)'; ctx.fill(); G.sparks.forEach((on, i) => drawGlutfunke(hx + 26 + i * 34, 34, 0.62, T + i, !on)); hx += 28 + G.sparks.length * 34; }
+  if (G.L.swT > 0) { const cx = hx + 26; circle(cx, 34, 22, 'rgba(0,0,0,.42)'); drawSwitchClock(cx, 34, 14, G.L.swT / G.def.switchTime); otxt(String(Math.ceil(G.L.swT)), cx, 35, 18, '#fff', 'rgba(0,0,0,.6)', 3); hx += 54; } // a timed switch is running
   if (G.p.feather) { const fx = hx + 20; circle(fx, 34, 22, 'rgba(0,0,0,.42)'); drawFeather(fx, 36, 0.7, 0.5); }
   if (!G.done && !menu) button('Menü', W - 140, 12, 126, 48, () => openMenu(), { icon: icon('pause'), color: '#e8dcc0', size: 22 });
   if (G.fallT > 0) otxt('Hoppla!', W / 2, H / 2 - 30, 44, '#fff', 'rgba(0,0,0,.6)', 7);

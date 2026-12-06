@@ -70,6 +70,20 @@ test('a switch block swaps the red and blue blocks and pushes Rex out of a block
   expect(r.inside).toBe(false);
 });
 
+test('a timed switch: blue for switchTime s, a bump starts the clock over, then it flips back by itself; a wall that comes back pushes Rex out sideways; a respawn resets it', async ({ page }) => {
+  const r = await page.evaluate(`(() => {
+    __game.start({ name: 'T', switchTime: 2, map: ['', '', '', '', '', '', '', '    X', '          N', '          N', '  P       N   n', '${FLAT}'] }); const g = __game.G, p = g.p, L = g.L;
+    const out = {}; __game.input({});
+    flipSwitch(L); out.on = L.sw; out.t = L.swT;
+    __game.steps(60); out.left = Math.round(L.swT * 10) / 10;
+    flipSwitch(L); out.restart = L.swT; out.stillOn = L.sw; // a bump while blue never turns it back by hand
+    p.x = 10.5 * 48; p.y = 11 * 48; p.py = p.y; p.vx = 0; p.vy = 0; p.onGround = true; p.face = 1; // Rex waits in the red wall's ghost
+    __game.steps(130); out.back = L.sw; out.inside = bodyInSolid(L, p); out.moved = Math.abs(p.x - 10.5 * 48) > 20; out.row = Math.round(p.y / 48);
+    flipSwitch(L); respawn(); out.reset = [L.sw, L.swT];
+    return out; })()`);
+  expect(r).toEqual({ on: true, t: 2, left: 1, restart: 2, stillOn: true, back: false, inside: false, moved: true, row: 11, reset: [false, 0] });
+});
+
 test('a hidden block lets Rex fall through but stops his head and shows amber; a W wall can be walked through', async ({ page }) => {
   const r = await page.evaluate(`(() => { const put = (${place})();
     __game.start({ name: 'T', map: ['', '', '', '', '', '', '', '    Y', '', '', '  P        W', '${FLAT}'] }); const g = __game.G, p = g.p, L = g.L;

@@ -122,7 +122,7 @@ test('1-1: two bounce ferns on top of each other throw Rex to the high ledge and
   const r = await page.evaluate(() => {
     __game.restartSave({});
     __game.start('w1-1'); const g = __game.G, T = 48, L = g.L, ex = L.exit2, out = { exit: !!ex };
-    const ferns = L.springs.filter(s => Math.abs(s.x - ex.x) < 12 * T).sort((a, b) => a.y - b.y); // the high one first
+    const ferns = L.springs.filter(s => Math.abs(s.x - ex.x) < 12 * T && s.x < ex.x + T).sort((a, b) => a.y - b.y); // the stacked pair below and left of the exit, the high one first
     const f2 = ferns[0], f1 = ferns[ferns.length - 1]; out.ferns = ferns.length;
     g.p.x = f1.x; g.p.y = f1.y - 5 * T; g.p.py = g.p.y; g.p.vx = 0; g.p.vy = 100; g.p.onGround = false; g.p.inv = 99; __game.input({});
     let boosts = 0, was = false, lastBoost = -99, hopped = false;

@@ -30,6 +30,7 @@ const STORY = {
   'pre:w1-4': [
     { who: 'goetti', text: 'Die Weka-Wiese. Wekas klauen Bernstein, aber sie sind ganz harmlos.' },
     { who: 'fabio', text: 'Ich hol mir alles zurück!' },
+    { who: 'oli', text: 'Und hört ihr die Schalter ticken? Blau hält nur kurz. Dann rennen wir!' },
   ],
   'pre:bonus1': [
     { who: 'kiwi', text: 'Ihr habt den Geheimausgang gefunden! Das ist die Glühwurm-Grotte.' },

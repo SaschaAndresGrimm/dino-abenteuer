@@ -91,6 +91,7 @@ const SFX = {
   crack() { noise(0.18, 0.3, 1600); tone(300, 120, 0.15, 'square', 0.06); },
   creak() { tone(180, 140, 0.25, 'sawtooth', 0.04); tone(220, 160, 0.2, 'sawtooth', 0.03, 0.12); },
   boing(big) { tone(big ? 160 : 200, big ? 900 : 760, 0.22, 'triangle', 0.14); tone(big ? 320 : 400, big ? 1400 : 1200, 0.18, 'sine', 0.06, 0.03); },
+  tick(fast) { tone(fast ? 1760 : 1320, fast ? 1760 : 1320, 0.035, 'square', 0.05); }, // a timed switch running down
   switch() { tone(660, 660, 0.06, 'square', 0.08); tone(990, 990, 0.1, 'square', 0.08, 0.07); noise(0.08, 0.15, 1200); },
   spark(n = 1) { [784, 988, 1175, 1568].forEach((f, i) => tone(f * (1 + (n - 1) * 0.06), f * 1.01, 0.16, 'triangle', 0.12, i * 0.06)); },
   puff() { noise(0.2, 0.25, 900); tone(160, 90, 0.15, 'sine', 0.2); },

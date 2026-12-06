@@ -7,16 +7,16 @@
 // Every enemy kind: hitbox, how it moves and how it is drawn (draw in draw.js: drawEnemy).
 // Enemies wake up when they come near the screen, so they are where the level designer put them when Rex arrives.
 const ENEMY = {
-  weta: { w: 46, h: 36, grav: 2400, hopVx: 130, hopVy: 520, wait: 0.9, sight: 270, chaseVx: 200, chaseWait: 0.5 }, // hops in little arcs, never off a ledge; hops towards Rex when he is close
-  raptor: { w: 56, h: 58, grav: 2400, speed: 80, sight: 340, tele: 0.55, charge: 330, chargeT: 1.1, rest: 1.3, cool: 1.2 }, // patrols; sees Rex ahead, crouches ('!'), charges, runs out of breath
-  ptero: { w: 56, h: 40, speed: 75, range: 150, bob: 18, sight: 190, depth: 300, tele: 0.65, dive: 360, back: 180, cool: 2.4, hit: 1.1 }, // flies around its home; when Rex is below it hovers ('!'), swoops at him and climbs back
+  weta: { w: 46, h: 36, grav: 2400, hopVx: 130, hopVy: 520, wait: 0.7, sight: 300, chaseVx: 200, chaseWait: 0.4 }, // hops in little arcs, never off a ledge; hops towards Rex when he is close
+  raptor: { w: 56, h: 58, grav: 2400, speed: 95, sight: 360, tele: 0.5, charge: 370, chargeT: 1.1, rest: 1.0, cool: 1.0 }, // patrols; sees Rex ahead, crouches ('!'), charges, runs out of breath
+  ptero: { w: 56, h: 40, speed: 85, range: 150, bob: 18, sight: 190, depth: 300, tele: 0.6, dive: 380, back: 190, cool: 1.8, hit: 1.1 }, // flies around its home; when Rex is below it hovers ('!'), swoops at him and climbs back
   snowball: { w: 40, h: 40, grav: 2400, speed: 170 },                       // shot by the snow cannon: rolls, falls off ledges, bursts at walls
   weka: { w: 38, h: 44, grav: 2400, speed: 60, flee: 300, steal: 3, far: 620, near: 330 }, // harmless thief: grabs amber and runs (a bit slower than Rex runs)
   snail: { w: 44, h: 38, grav: 2400, speed: 36 },                           // giant snail: stomp = it hides in its shell; the idle shell can be kicked
-  hog: { w: 46, h: 34, grav: 2400, speed: 58 },                             // hedgehog: spiky, cannot be stomped (only when dizzy)
+  hog: { w: 46, h: 34, grav: 2400, speed: 68 },                             // hedgehog: spiky, cannot be stomped (only when dizzy)
   plant: { w: 40, h: 58, rise: 0.4, up: 1.1, sink: 0.4, down: 1.5, near: 70 }, // snapping fern: grows out of the ground in a cycle, never next to Rex
-  beetle: { w: 48, h: 34, grav: 2400, speed: 44, pay: 4 },                  // shield beetle: a normal stomp only bounces off (Klong!); the Stampfer, a slide, fire, a shell or a stun beat it
-  spitter: { w: 48, h: 46, grav: 2400, range: 470, tele: 0.75, cool: 2.8, flight: 1.05, grav2: 1100, lead: 0.55 }, // frost spitter: stands still, swells its cheeks ('!') and lobs an ice ball at Rex
+  beetle: { w: 48, h: 34, grav: 2400, speed: 54, pay: 4 },                  // shield beetle: a normal stomp only bounces off (Klong!); the Stampfer, a slide, fire, a shell or a stun beat it
+  spitter: { w: 48, h: 46, grav: 2400, range: 500, tele: 0.65, cool: 2.2, flight: 1.05, grav2: 1100, lead: 0.55 }, // frost spitter: stands still, swells its cheeks ('!') and lobs an ice ball at Rex
 };
 const SPIT = { r: 11, burst: 0.25 }; // the spitter's ice ball
 // The snail's shell: after a stomp it sits still for `hide` s (then the snail comes out again), a kick sends it sliding. A sliding
@@ -40,6 +40,11 @@ function groundAhead(L, e, dir) {
   const x = e.x + dir * (e.w / 2 + 6), ty = Math.floor((e.y + 4) / TILE), tx = Math.floor(x / TILE);
   if (isSolid(L, tx, ty) || isOneWay(L, tx, ty)) return true;
   const r = Math.floor((e.y - 0.5) / TILE); return isSlope(L, tx, r) || isSlope(L, tx, r + 1); // a slope ahead is ground too
+}
+// A hop is safe when there is ground right ahead and where it comes down (a hop covers vx * 2 * hopVy / grav px), and no wall
+function hopSafe(L, e, dir, vx, k) {
+  const d = vx * 2 * k.hopVy / k.grav, land = Object.assign({}, e, { x: e.x + dir * d });
+  return groundAhead(L, e, dir) && !wallAhead(L, e, dir) && groundAhead(L, land, dir) && !wallAhead(L, land, dir);
 }
 function wallAhead(L, e, dir) {
   const tx = Math.floor((e.x + dir * (e.w / 2 + 6)) / TILE), lo = e.slope ? e.w / 2 + 8 : 6; // on a slope the plateau ahead starts at the feet
@@ -70,8 +75,8 @@ function updateEnemies(dt) {
         e.vx = 0; e.t -= dt;
         if (e.t <= 0) {
           const dx = p.x - e.x, chase = G.fallT <= 0 && !G.done && Math.abs(dx) < k.sight && Math.abs(p.y - e.y) < TILE * 2; // Rex is close: hop at him
-          const blocked = !groundAhead(L, e, e.dir) || wallAhead(L, e, e.dir);
-          if (chase) { e.dir = Math.sign(dx) || e.dir; if (!groundAhead(L, e, e.dir) || wallAhead(L, e, e.dir)) { e.t = 0.25; e.vx = 0; } }
+          const blocked = !hopSafe(L, e, e.dir, k.hopVx, k);
+          if (chase) { e.dir = Math.sign(dx) || e.dir; if (!hopSafe(L, e, e.dir, k.chaseVx, k)) { e.t = 0.25; e.vx = 0; } }
           else if (blocked) e.dir = -e.dir;
           if (e.t <= 0) { e.vx = e.dir * (chase ? k.chaseVx : k.hopVx); e.vy = -k.hopVy; e.onGround = false; e.t = (chase ? k.chaseWait : k.wait) + hash(e.seed * 5.1 + G.t) * 0.5; }
         }

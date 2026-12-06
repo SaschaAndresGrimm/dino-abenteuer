@@ -10,7 +10,7 @@ const FALLP = { shake: 0.45, grav: 1500, back: 4 };     // falling branch: shake
 const SPRING = { v: 900, held: 1060, pound: 1180, w: 46, h: 24 }; // bounce fern: take-off speed, with jump held, from a Stampfer
 const POT = { h: 20, w: 40 }; // the Farntopf: a bounce fern in a clay pot (the fern sits h higher); Rex carries it like a shell
 const springTop = s => s.y - (s.lift || 0) - SPRING.h;
-const CANNON = { every: 3.2, reach: 1100, speed: 190 }; // snowball cannon: shot interval, only while Rex is this close, ball speed
+const CANNON = { every: 2.7, reach: 1100, speed: 190 }; // snowball cannon: shot interval, only while Rex is this close, ball speed
 const CHASE = { r: 118, speed: 305, lead: 560 };        // giant snowball: radius, px/s (Rex runs 380, walks 230), starts this far behind Rex
 const COLLAPSE = { speed: 6.5, lead: 3, shake: 0.4 }; // crumbling ground: wave speed in tiles/s (Rex runs 7.9, walks 4.8), tiles the wave starts behind Rex, s a column shakes before it falls
 const RISE = { speed: 46, grace: 1.6, under: 3.5 };      // icy water: px/s, s before it moves, tiles below the checkpoint after a respawn
@@ -104,11 +104,34 @@ function updateSprings(dt) { for (const s of G.L.springs) s.sq = Math.max(0, (s.
 // =====================================================================
 // Switch blocks (X toggles the red N and blue n blocks), hidden blocks (Y)
 // =====================================================================
+// A level with def.switchTime has timed switches: a flip to blue starts a clock (it ticks, faster at the end, and the blocks blink),
+// then the switch flips back to red by itself. A bridge that was blue is gone again, so the way after a switch becomes a race.
+const SWCLOCK = { slow: 0.5, fast: 0.25, hurry: 2, blink: 1.5 }; // s between ticks, faster in the last `hurry` s; blocks blink in the last `blink` s
 function flipSwitch(L) {
-  L.sw = !L.sw; SFX.switch(); G.shake = Math.max(G.shake, 0.15);
+  if (G.def.switchTime && L.sw) { L.swT = G.def.switchTime; SFX.switch(); return; } // timed and already blue: the clock starts over (a bump never turns it back by hand)
+  setSwitch(L, !L.sw);
+}
+function setSwitch(L, on) {
+  L.sw = on; SFX.switch(); G.shake = Math.max(G.shake, 0.15);
+  L.swT = on && G.def.switchTime ? G.def.switchTime : 0;
   unstick(L, G.p);
 }
-function unstick(L, p) { // a block that just turned solid around Rex pushes him up and out
+function updateSwitchClock(dt) {
+  const L = G.L; if (!L.swT) return;
+  const before = L.swT; L.swT = Math.max(0, L.swT - dt);
+  const step = L.swT < SWCLOCK.hurry ? SWCLOCK.fast : SWCLOCK.slow;
+  if (Math.floor(before / step) !== Math.floor(L.swT / step)) SFX.tick(L.swT < SWCLOCK.hurry);
+  if (L.swT <= 0) setSwitch(L, false);
+}
+function resetSwitches() { if (G.def.switchTime) for (const A of G.level.areas) { A.sw = false; A.swT = 0; } } // after a respawn: every timed switch is red again
+const swBlink = () => { const L = G && G.L; return !!(L && L.swT > 0 && L.swT < SWCLOCK.blink && Math.floor(T * 10) % 2); };
+function unstick(L, p) { // a block that just turned solid around Rex: one step up frees him from a floor, else out to the side (a wall), else up
+  if (!bodyInSolid(L, p)) return;
+  const x0 = p.x, y0 = p.y;
+  p.y = Math.floor((y0 - 1) / TILE) * TILE; if (!bodyInSolid(L, p)) { p.vy = Math.min(p.vy, 0); return; }
+  p.y = y0;
+  for (let d = 4; d <= 3 * TILE; d += 4) for (const s of [p.face || 1, -(p.face || 1)]) { p.x = x0 + s * d; if (!bodyInSolid(L, p)) { p.vx = 0; return; } }
+  p.x = x0;
   for (let i = 0; i < 4 && bodyInSolid(L, p); i++) { p.y = (Math.floor((p.y - 1) / TILE)) * TILE; p.vy = Math.min(p.vy, 0); }
 }
 function bodyInSolid(L, b) {
@@ -437,6 +460,7 @@ function drawHints(L, cam) {
 function fakeWallAlpha(L, tx, ty) { const p = G.p, cx = tx * TILE + 24, cy = ty * TILE + 24; return Math.hypot(p.x - cx, p.y - p.h / 2 - cy) < 110 ? 0.35 : 1; }
 function drawSwitchTile(c, sw, x, y) { // red N (solid while the switch is off), blue n (solid while it is on)
   const on = c === 'N' ? !sw : sw, col = c === 'N' ? ['#ff8a7a', '#d8402e', '#8a1e14'] : ['#8ac8ff', '#2e7ad8', '#143e8a'];
+  if (on && c === 'n' && swBlink()) { ctx.save(); ctx.globalAlpha = 0.45; rr(x + 1, y + 1, TILE - 2, TILE - 2, 7); ctx.fillStyle = col[0]; ctx.fill(); ctx.restore(); return; } // about to vanish
   if (on) {
     rr(x + 1, y + 1, TILE - 2, TILE - 2, 7); ctx.fillStyle = vgrad(y, y + TILE, col[0], col[1], col[2]); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
     rr(x + 6, y + 6, TILE - 12, TILE - 12, 5); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.stroke();
@@ -449,4 +473,11 @@ function drawSwitchBlock(sw, x, y) { // the switch: a stone block with a gem sho
   const gc = sw ? ['#bfe2ff', '#2e7ad8'] : ['#ffc0b0', '#d8402e'];
   ctx.beginPath(); ctx.moveTo(x + 24, y + 8); ctx.lineTo(x + 38, y + 24); ctx.lineTo(x + 24, y + 40); ctx.lineTo(x + 10, y + 24); ctx.closePath(); ctx.fillStyle = vgrad(y + 8, y + 40, gc[0], gc[1]); ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke();
   glow(x + 24, y + 24, 30, sw ? '90,160,255' : '255,90,70', 0.25 + 0.1 * Math.sin(T * 4));
+  const L = G && G.L; if (L && L.swT > 0) drawSwitchClock(x + 24, y + 24, 21, L.swT / G.def.switchTime); // a timed switch: the time left drains around the gem
+}
+function drawSwitchClock(x, y, r, k) {
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = k < 0.3 ? '#ff6a4a' : '#bfe2ff'; ctx.stroke();
+  ctx.restore();
 }
