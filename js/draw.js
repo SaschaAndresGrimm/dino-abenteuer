@@ -106,7 +106,9 @@ function tileSprite(key, paint) {
   return c;
 }
 // open: bit 1 up, 2 right, 4 down, 8 left (neighbour is not ground)
-const FORT_STONE = ['#a19c90', '#8c877b', '#767165', '#625e54'];
+// Fortress ground: warm dark stone with a snow cap in front of the cold blue-grey castle wall (the old grey stone had the same hue and
+// brightness as the wall, so platforms melted into the backdrop). Every solid tile casts a soft shadow onto the wall (drawTileShadow).
+const FORT_GROUND = { stone: ['#9c8569', '#85705a', '#6e5d4b', '#5a4c3e'], cap: ['#ffffff', '#e2efff', '#a9c6e6'], blade: '#e8f3ff', shadow: { dx: 9, dy: 12, a: 0.34, col: '8,12,32' } };
 const tileLook = L => L.theme === 'cave' ? (CAVES[G.def.id] ? 'cave:' + G.def.id : 'cave') : L.theme === 'fort' ? 'fort' : LOOKS[G.def.id] ? G.def.id : ''; // the key of the ground palette for the current area
 function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // look: '' jungle, 'cave' or 'cave:<level id>' (CAVES), 'fort', or a level id with its own palette (js/looks.js)
   const cave = look.startsWith('cave'), cp = CAVES[look.slice(5)] || CAVES.default, fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground;
@@ -117,7 +119,7 @@ function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // 
     ctx.beginPath(); ctx.moveTo(tl, 0); ctx.lineTo(T_ - tr, 0); ctx.arcTo(T_, 0, T_, tr, tr); ctx.lineTo(T_, T_ - br); ctx.arcTo(T_, T_, T_ - br, T_, br);
     ctx.lineTo(bl, T_); ctx.arcTo(0, T_, 0, T_ - bl, bl); ctx.lineTo(0, tl); ctx.arcTo(0, 0, tl, 0, tl); ctx.closePath();
   };
-  const base = (cave ? cp.rock : fort ? FORT_STONE : pal.dirt)[Math.min(3, depth)];
+  const base = (cave ? cp.rock : fort ? FORT_GROUND.stone : pal.dirt)[Math.min(3, depth)];
   ctx.save(); shape();
   // closed sides bleed 1 px so neighbours join without seams
   ctx.clip(); ctx.fillStyle = base; ctx.fillRect(lf ? 0 : -1, up ? 0 : -1, T_ + (lf ? 0 : 1) + (rt ? 0 : 1), T_ + (up ? 0 : 1) + (dn ? 0 : 1));
@@ -143,7 +145,7 @@ function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // 
     ctx.beginPath(); ctx.moveTo(gx0, -2);
     ctx.lineTo(gx1, -2); ctx.lineTo(gx1, 10);
     for (let x = gx1; x >= gx0; x -= 8) { const d = 10 + (hash(x * 1.3 + v * 7) * 7) | 0; ctx.quadraticCurveTo(x - 2, d + 5, x - 4, 10); ctx.quadraticCurveTo(x - 6, 13, x - 8, 9); }
-    ctx.closePath(); ctx.fillStyle = cave ? vgrad(-2, 16, ...cp.moss) : fort ? vgrad(-2, 16, '#f4fbff', '#a9d4b0', '#5f9a6a') : vgrad(-2, 16, ...pal.grass); ctx.fill(); // grass, moss in the cave, frosted moss on the fortress
+    ctx.closePath(); ctx.fillStyle = cave ? vgrad(-2, 16, ...cp.moss) : fort ? vgrad(-2, 16, ...FORT_GROUND.cap) : vgrad(-2, 16, ...pal.grass); ctx.fill(); // grass, moss in the cave, frosted moss on the fortress
     if (snowy) { ctx.save(); ctx.clip(); ctx.fillStyle = vgrad(-3, 13, 'rgba(255,255,255,.95)', 'rgba(235,245,255,.0)'); ctx.fillRect(gx0 - 2, -4, gx1 - gx0 + 4, 20); ctx.restore(); } // Frostzahn's cold: a dusting of snow on the grass
     // outline: top edge and drips; the sides only at open ends so neighbouring caps join seamlessly
     ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.beginPath(); ctx.moveTo(gx1, rt ? 10 : -2);
@@ -156,7 +158,7 @@ function paintGround(open, depth, v, look = '', snowy = false, fossil = 0) { // 
     for (let i = 0; i < 5; i++) { // blades
       const x = 4 + hash(v * 3 + i * 1.7) * 40, hgt = 5 + hash(v + i * 9.3) * 6;
       ctx.beginPath(); ctx.moveTo(x - 2.5, 0); ctx.quadraticCurveTo(x, -hgt * 0.4, x + 1, -hgt); ctx.quadraticCurveTo(x + 1, -hgt * 0.3, x + 2.5, 0); ctx.closePath();
-      ctx.fillStyle = cave ? cp.blade : fort ? '#cfe8d6' : pal.blade; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = cave ? cp.blade : fort ? FORT_GROUND.blade : pal.blade; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
     }
     if (pal.flowers && !cave && !fort) for (let i = 0; i < 2; i++) { // a meadow: flowers in the grass
       const fx = 6 + hash(v * 4.3 + i * 7.1) * 36, fy = -9 - hash(v * 2.7 + i) * 4, col = pal.flowers[(v + i * 2) % pal.flowers.length];
@@ -169,13 +171,13 @@ function paintSlope(dir, open, v, look = '', snowy = false) {
   const T_ = TILE, cave = look.startsWith('cave'), cp = CAVES[look.slice(5)] || CAVES.default, fort = look === 'fort', pal = (LOOKS[look] || LOOKS.default).ground, up = dir === '/';
   const tri = () => { ctx.beginPath(); if (up) { ctx.moveTo(-1, T_ + 1); ctx.lineTo(T_ + 1, T_ + 1); ctx.lineTo(T_ + 1, -1); } else { ctx.moveTo(T_ + 1, T_ + 1); ctx.lineTo(-1, T_ + 1); ctx.lineTo(-1, -1); } ctx.closePath(); };
   const hy = x => up ? T_ - x : x; // diagonal height at x
-  const base = (cave ? cp.rock : fort ? FORT_STONE : pal.dirt)[1];
+  const base = (cave ? cp.rock : fort ? FORT_GROUND.stone : pal.dirt)[1];
   ctx.save(); tri(); ctx.clip(); ctx.fillStyle = base; ctx.fillRect(-1, -1, T_ + 2, T_ + 2);
   const rnd = rng(v * 811 + (up ? 5 : 9));
   for (let i = 0; i < 3; i++) { const x = 8 + rnd() * 32, y = 18 + rnd() * 26; if (y < hy(x) + 14) continue; const rx = 3 + rnd() * 4; ell(x, y, rx, rx * 0.7, 0, shade(base, 0.82)); ell(x - 1, y - 1, rx * 0.5, rx * 0.3, 0, shade(base, 1.18)); }
   if (fort) { ctx.fillStyle = shade(base, 0.78); ctx.fillRect(-1, 31, T_ + 2, 2.5); }
   // grass band along the diagonal (moss in the cave, frost on the fortress)
-  const gc = cave ? cp.moss[1] : fort ? '#a9d4b0' : pal.grass[1], gl = cave ? cp.moss[0] : fort ? '#f4fbff' : pal.grass[0];
+  const gc = cave ? cp.moss[1] : fort ? FORT_GROUND.cap[1] : pal.grass[1], gl = cave ? cp.moss[0] : fort ? FORT_GROUND.cap[0] : pal.grass[0];
   ctx.lineCap = 'butt'; ctx.strokeStyle = gc; ctx.lineWidth = 22; ctx.beginPath(); ctx.moveTo(-8, hy(-8) + 3); ctx.lineTo(T_ + 8, hy(T_ + 8) + 3); ctx.stroke();
   ctx.strokeStyle = gl; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-8, hy(-8) - 1); ctx.lineTo(T_ + 8, hy(T_ + 8) - 1); ctx.stroke();
   if (snowy) { ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-8, hy(-8) - 3); ctx.lineTo(T_ + 8, hy(T_ + 8) - 3); ctx.stroke(); }
@@ -191,7 +193,7 @@ function paintSlope(dir, open, v, look = '', snowy = false) {
   for (let i = 0; i < 4; i++) { // blades along the edge, standing straight up
     const x = 6 + i * 11 + hash(v * 3 + i * 1.9) * 6, hgt = 5 + hash(v + i * 9.3) * 5, y = hy(x);
     ctx.beginPath(); ctx.moveTo(x - 2.5, y + 1); ctx.quadraticCurveTo(x, y - hgt * 0.4, x + 1, y - hgt); ctx.quadraticCurveTo(x + 1, y - hgt * 0.3, x + 2.5, y + 1); ctx.closePath();
-    ctx.fillStyle = cave ? cp.blade : fort ? '#cfe8d6' : pal.blade; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.fillStyle = cave ? cp.blade : fort ? FORT_GROUND.blade : pal.blade; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = INK; ctx.stroke();
   }
   ctx.restore();
 }
@@ -292,9 +294,15 @@ function paintGate(open) {
 }
 function gateOffset(L, tx, ty) { const g = L.gates.find(q => q.tx === tx && q.ty === ty); return g && g.anim ? g.anim * TILE * 2.5 : 0; } // a closing gate slides down from above
 function groundDepth(L, tx, ty) { let d = 0; while (d < 3 && (tileAt(L, tx, ty - d - 1) === '#' || isSlope(L, tx, ty - d - 1))) d++; return d; }
+function drawTileShadow(L, cam, tx0, tx1, ty0, ty1) { // the fortress: solid tiles cast one soft shadow onto the wall behind them
+  const sh = FORT_GROUND.shadow; ctx.beginPath();
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (isSolid(L, tx, ty) || tileAt(L, tx, ty) === '=') ctx.rect(tx * TILE - cam.x + sh.dx, ty * TILE - cam.y + sh.dy, TILE, TILE);
+  ctx.fillStyle = `rgba(${sh.col},${sh.a})`; ctx.fill(); // one path: overlapping rects are filled once
+}
 function drawTiles(L, cam) {
   const S = TILE + TPAD * 2, tx0 = Math.max(0, Math.floor(cam.x / TILE) - 1), tx1 = Math.min(L.w - 1, Math.ceil((cam.x + W) / TILE));
   const ty0 = Math.max(0, Math.floor(cam.y / TILE) - 1), ty1 = Math.min(L.h - 1, Math.ceil((cam.y + H) / TILE));
+  if (L.theme === 'fort') drawTileShadow(L, cam, tx0, tx1, ty0, ty1);
   const snowy = L.theme !== 'cave' && L.theme !== 'fort' && frostAmount(G.def) >= 0.3; // the grass is dusted with snow until the island thaws
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const c = L.grid[ty][tx]; if (c === ' ' || c === 'Y') continue; // Y: hidden until bumped

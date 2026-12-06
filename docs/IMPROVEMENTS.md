@@ -122,9 +122,11 @@ art **told the player something false**:
 3. **The boss gate looked like a ladder (fixed).** Two wooden posts with bright grey bands every half tile: once shut it was a
    six-tile ladder next to the player, in the one room the player cannot leave. It is an iron portcullis now (heavy bars, dark straps behind).
 
+4. **Fortress platforms melted into the wall (fixed).** Grey stone in front of a grey stone wall, the same hue and brightness. The
+   fortress ground is now warm masonry (`FORT_GROUND`) with a snow cap on the walking surface, and every solid tile casts a soft
+   shadow onto the wall (`drawTileShadow`), so the play layer stands in front of the castle instead of being painted on it.
+
 Seen and left for later (smaller, or style rather than gameplay):
-- The fortress platforms are grey stone in front of a grey stone wall; outlines and the frost cap carry them, but a warmer or darker
-  platform stone would separate the play layer more.
 - The ground cross-section is the same three flat dirt bands everywhere; cliffs have no overhangs, roots or edge variation.
 - The checkpoint is a plain flag (it does turn green when reached); the signposts are a generic "?" board; two of them stand a tile
   apart in 1-4.
