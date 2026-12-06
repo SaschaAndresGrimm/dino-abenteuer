@@ -141,3 +141,55 @@ test('a pit fades to dark below its lip, solid ground does not', async ({ page }
   expect(r.pitDark).toBeLessThan(60);
   expect(r.lipLight).toBeGreaterThan(r.pitDark + 60);
 });
+
+test('in the air Rex casts a shadow on the floor below him (ground, bridge, moving plank), none over a pit, and the Stampfer aims at it', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await customMap(page, [
+    '                    ',
+    '                    ',
+    '                    ',
+    '      ===     HH    ',
+    '                    ',
+    '                    ',
+    ' P                  ',
+    '#####    ###########',
+  ]);
+  const r = await page.evaluate(() => {
+    const p = G.p, at = (x, y) => { p.x = x; p.y = y; p.onGround = false; return landingY(G.L, p); };
+    const out = {
+      ground: at(2.5 * TILE, 4 * TILE), bridge: at(7.5 * TILE, 2 * TILE), plank: at(15 * TILE, 2 * TILE), pit: at(6.5 * TILE, 5 * TILE),
+      tooHigh: at(2.5 * TILE, 7 * TILE - (LANDSHADOW.reach + 2) * TILE),
+    };
+    at(2.5 * TILE, 4 * TILE); p.pound = 'fall'; draw(); p.pound = null; draw();
+    return out;
+  });
+  expect(r).toEqual({ ground: 7 * 48, bridge: 3 * 48, plank: 3 * 48, pit: null, tooHigh: null });
+  expect(errors).toEqual([]);
+});
+
+test('a checkpoint flag runs up the pole when reached; a dry branch sags, snaps and draws in every state', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await customMap(page, [
+    '                    ',
+    '                    ',
+    '                    ',
+    '      LLL           ',
+    '                    ',
+    '                    ',
+    ' P   C              ',
+    '#########     ######',
+  ]);
+  const r = await page.evaluate(() => {
+    const c = G.L.cps[0], b = G.L.plats.find(q => q.kind === 'L'), out = {};
+    __game.input({ x: 1 }); for (let i = 0; i < 120 && !c.on; i++) { __game.steps(1); draw(); }
+    out.cp = c.on && typeof c.at === 'number' && Math.abs(c.at - G.t) < 0.1;
+    __game.input({}); G.p.x = b.x + b.w / 2; G.p.y = b.y - 20; G.p.vy = 0;
+    const seen = new Set(); for (let i = 0; i < 120; i++) { __game.steps(1); seen.add(b.state); draw(); }
+    out.states = [...seen].filter(s => s !== 'idle').sort();
+    return out;
+  });
+  expect(r).toEqual({ cp: true, states: ['fall', 'gone', 'shake'] });
+  expect(errors).toEqual([]);
+});

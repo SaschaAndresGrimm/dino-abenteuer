@@ -501,18 +501,40 @@ function drawShroom(x, y, seed) { // glowing cave mushrooms
     circle(cx - r * 0.35, y - hgt - r * 0.35, 1.8, '#ffffff');
   }
 }
+// Checkpoint: a flag on a stone cairn. Not reached: the rust flag hangs at half-mast and droops. Reached (c.at = G.t): it runs up the
+// pole with an overshoot, turns green with a golden Rex footprint and the knob glows, so a saved spot reads from far away.
+const CPFLAG = { pole: 132, low: 66, rise: 0.7, off: '#c4683f', on: '#2fae5a' }; // pole height, flag top when not reached (px above the feet), s to run up, cloth colours
+function drawFootprint(x, y, s, col) { // a three-toed dino track: a heel and three long toes
+  ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = 3 * s;
+  ctx.beginPath(); for (const [dx, dy] of [[-4.5, -4.5], [0, -6.5], [4.5, -4.5]]) { ctx.moveTo(x, y + 2 * s); ctx.lineTo(x + dx * s, y + dy * s); } ctx.stroke();
+  circle(x, y + 2.5 * s, 2.6 * s, col);
+}
 function drawCheckpoints(L, cam) {
   for (const c of L.cps) {
     const x = c.x - cam.x, y = c.y - cam.y; if (x < -100 || x > W + 100) continue;
+    const u = c.on ? clamp((G.t - (c.at ?? -9)) / CPFLAG.rise, 0, 1) : 0, e = c.on ? 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) : 0; // ease out with a small overshoot
+    const top = y - CPFLAG.low - (CPFLAG.pole - 4 - CPFLAG.low) * e;
+    ell(x, y + 1, 26, 5, 0, 'rgba(0,0,0,.25)');
+    if (c.on) glow(x, y - CPFLAG.pole, 46 + 6 * Math.sin(T * 4), '255,220,120', 0.55);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 120); ctx.stroke();
+    ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, y - 16); ctx.lineTo(x, y - CPFLAG.pole); ctx.stroke();
     ctx.strokeStyle = '#b07a44'; ctx.lineWidth = 5; ctx.stroke();
-    circle(x, y - 122, 6, c.on ? '#ffd34d' : '#bfb6a4');
-    const wave = Math.sin(T * 5) * (c.on ? 5 : 1.5), col = c.on ? '#2fae5a' : '#d8cfbf';
-    ctx.beginPath(); ctx.moveTo(x + 3, y - 116); ctx.quadraticCurveTo(x + 30, y - 112 + wave, x + 56, y - 100 + wave); ctx.quadraticCurveTo(x + 30, y - 92 - wave, x + 3, y - 82); ctx.closePath();
-    ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
-    if (c.on) drawAmber(x + 22, y - 99 + wave * 0.5, 7);
-    ell(x, y + 1, 16, 4, 0, 'rgba(0,0,0,.25)');
+    circle(x, y - CPFLAG.pole - 2, 8, INK); circle(x, y - CPFLAG.pole - 2, 5.8, c.on ? '#ffd34d' : '#bfb6a4');
+    if (c.on) circle(x - 2, y - CPFLAG.pole - 4, 1.8, '#fff8d8');
+    // the cairn: three stacked stones hold the pole
+    ctx.lineWidth = 2.5; ctx.strokeStyle = INK;
+    for (const [dx, dy, rx, ry, col] of [[0, -7, 22, 8, '#a59d8e'], [-3, -17, 14, 6.5, '#bdb5a5'], [2, -24, 8, 4.5, '#cfc8b8']]) {
+      ctx.beginPath(); ctx.ellipse(x + dx, y + dy, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = col; ctx.fill(); ctx.stroke();
+      ell(x + dx - rx * 0.35, y + dy - ry * 0.35, rx * 0.35, ry * 0.3, 0, 'rgba(255,255,255,.35)');
+    }
+    // the flag: droops at half-mast, flies straight out at the top
+    const fly = c.on ? 1 : 0.35, wave = Math.sin(T * 5 + c.x) * (c.on ? 5 : 1.5), len = 54 * (0.7 + 0.3 * fly), droop = (1 - fly) * 26, fh = 34;
+    ctx.beginPath(); ctx.moveTo(x + 3, top);
+    ctx.quadraticCurveTo(x + len * 0.5, top + 4 + wave + droop * 0.4, x + len, top + fh * 0.5 + wave + droop);
+    ctx.quadraticCurveTo(x + len * 0.5, top + fh - wave + droop * 0.6, x + 3, top + fh); ctx.closePath();
+    ctx.fillStyle = c.on ? CPFLAG.on : CPFLAG.off; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = INK; ctx.stroke();
+    ctx.save(); ctx.translate(x + len * 0.42, top + fh * 0.5 + wave * 0.5 + droop * 0.45); ctx.rotate(Math.PI / 2 + (1 - fly) * 0.5);
+    drawFootprint(0, 0, 1.6, c.on ? '#ffd34d' : 'rgba(255,240,220,.8)'); ctx.restore();
   }
 }
 function drawGoal(L, cam) {
@@ -819,6 +841,39 @@ function drawRexPlayer(p, cam) {
   oRex(x, y, S.scale, p.ph, jaw, Object.assign({ rider: true, duck: p.duck, flip: p.face < 0, air: !p.onGround, vy: p.vy, sq: p.sq, lean, joy: !!G.done, alpha, hurt: p.inv > INV_TIME - 0.4 ? 1 : 0, fire: p.fireT > 0 }, pw === 2 ? FIRE_REX : null));
   ctx.restore();
 }
+// Where Rex will land: in the air a shadow lies on the first floor below him (smaller and lighter the higher he is), and during a
+// Stampfer it becomes a target ring. No floor within reach (a pit) = no shadow, which is a warning in itself.
+const LANDSHADOW = { reach: 9, a: 0.55, min: 0.5, inset: 6 }; // tiles searched below the feet; darkest alpha; smallest size factor; body inset (as platLand)
+function landingY(L, p) { // y of the first surface below Rex's feet under any column his body spans, or null
+  let best = null;
+  const take = y => { if (y >= p.y - 2 && (best === null || y < best)) best = y; };
+  for (const x of [p.x - p.w / 2 + LANDSHADOW.inset, p.x, p.x + p.w / 2 - LANDSHADOW.inset]) {
+    const tx = Math.floor(x / TILE), ty0 = Math.floor((p.y - 2) / TILE);
+    for (let ty = ty0; ty <= ty0 + LANDSHADOW.reach && ty < L.h; ty++) {
+      const c = tileAt(L, tx, ty);
+      if (SLOPE[c]) { const s = slopeY(c, tx, ty, x); if (s >= p.y - 2) { take(s); break; } continue; }
+      if (ty * TILE < p.y - 2) continue; // the row the feet are already in
+      if (isSolid(L, tx, ty) || (isOneWay(L, tx, ty) && !(p.dropT > 0))) { take(ty * TILE); break; }
+    }
+    for (const pl of L.plats) if (pl.state !== 'gone' && x >= pl.x && x <= pl.x + pl.w && pl.y - p.y < LANDSHADOW.reach * TILE) take(pl.y);
+  }
+  return best;
+}
+function drawLandShadow(p, cam) {
+  if (p.onGround || G.fallT > 0 || G.warp || G.done) return;
+  const fy = landingY(G.L, p); if (fy === null) return;
+  const big = power(p) >= 1, k = clamp(1 - (fy - p.y) / (LANDSHADOW.reach * TILE), 0, 1), s = LANDSHADOW.min + (1 - LANDSHADOW.min) * k;
+  const x = p.x - cam.x, y = fy - cam.y + 2, rw = (big ? 32 : 26) * s;
+  ell(x, y, rw, 6 * s + 1, 0, `rgba(25,15,5,${LANDSHADOW.a * (0.45 + 0.55 * k)})`);
+  if (p.pound) { // Stampfer: a pulsing target ring with four ticks where he will hit
+    const pr = 1 + 0.12 * Math.sin(T * 18), r = (big ? 40 : 34) * pr;
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.3);
+    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(40,20,0,.45)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffe08a'; ctx.stroke();
+    ctx.lineCap = 'round'; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (r + 6), Math.sin(a) * (r + 6)); ctx.lineTo(Math.cos(a) * (r + 16), Math.sin(a) * (r + 16)); ctx.stroke(); }
+    ctx.restore();
+  }
+}
 function drawShots(cam) {
   const fc = fireOf(save.equip.fire || 0);
   for (const s of G.shots) {
@@ -859,6 +914,7 @@ function drawPlay() {
   drawProps(L, cam);
   drawPlats(L, cam);
   drawSprings(L, cam);
+  drawLandShadow(G.p, cam); // on the floor and platforms, under everything that stands on them
   drawBowls(L, cam);
   drawCannons(L, cam);
   drawHints(L, cam);

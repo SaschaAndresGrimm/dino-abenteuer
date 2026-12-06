@@ -128,7 +128,41 @@ art **told the player something false**:
 
 Seen and left for later (smaller, or style rather than gameplay):
 - The ground cross-section is the same three flat dirt bands everywhere; cliffs have no overhangs, roots or edge variation.
-- The checkpoint is a plain flag (it does turn green when reached); the signposts are a generic "?" board; two of them stand a tile
-  apart in 1-4.
+- The checkpoint is a plain flag (it does turn green when reached; redrawn in the fifth review); the signposts are a generic "?"
+  board; two of them stand a tile apart in 1-4.
 - The level-name banner lingers over the play area for a few seconds and draws over amber.
 - Decor icicles under frozen jungle ledges still look like the boss's falling icicles (harmless, but the same shape).
+
+## Fifth review (December 2026): the art, read by a game designer
+
+A second pass over every level, cave, the fortress and the map, this time asking "does the picture help the player make the next
+decision?" (where do I land, is this safe, is this a save point, will this hold me?). The style is consistent and charming; the
+weak spots were three pieces of art that carry gameplay information and did not deliver it:
+
+1. **Rex had no shadow in the air (fixed).** Every ground enemy casts a contact shadow, the hero did not, so landings on movers,
+   dry branches, the Stampfer plug, switch blocks and enemies had to be guessed from Rex's feet alone. In the air a shadow now lies on
+   the first floor below him (ground, bridge, slope, moving plank), smaller and lighter the higher he is (`drawLandShadow`,
+   `landingY`, `LANDSHADOW`); over a pit there is none, which is a warning of its own. During a Stampfer it turns into a pulsing
+   target ring, so the pound is aimed instead of hoped for.
+2. **The checkpoint looked like decoration (fixed).** A pale flag in the same off-white as the clouds, the snow and the fortress wall,
+   and "reached" was only a colour swap. It is now a landmark: a flag on a stone cairn, a rust flag at half-mast with a dino track
+   while it waits, and on reaching it the flag runs up the pole with an overshoot, turns green with a golden track, the knob glows
+   and flashes (`CPFLAG`, `c.at`). "Saved" now reads from across the screen.
+3. **The dry branch looked like a solid bench (fixed).** A smooth pale board on two struts, in the same wood family as the movers and
+   bridges: nothing said "this falls". It is now a dead, grey-brown log with snapped pale ends, peeling bark, a twig with dry leaves
+   and a crack in the middle (`drawBranch`, `BRANCH`); stood on, it sags at the crack while bark crumbles off underneath, then snaps
+   into two halves that tumble apart with splinters. The player learns to keep moving from the art alone.
+
+Seen and left for later:
+- **Amber fossils look like amber pickups.** The "amber with a bug" fossil in the dirt is the same orange as the collectible amber
+  and sits at reachable height in the cliffs of 1-1 and the Übungs-Pfad. Mute it (darker, no shine) or use another fossil there.
+- **Ground bands stair-step.** The three dirt bands are chosen per tile from the depth below the surface, so under slopes and
+  ledges (the cave hills, the steps in 1-2) they form a patchwork of 48 px rectangles that shows the tile grid. A gradient inside
+  each tile from band d to d+1 would soften it.
+- **The chase snowball reads as a disc.** The giant snowball in 1-2 is a flat pale circle with two sticks (a clock or a bubble), with
+  no shading, rolling cue or snow spray: the biggest threat of world 1 looks the least dangerous.
+- **The sign hint covers the lesson.** The hint panel sits over the bottom of the screen, in front of Rex; at the Stampfer gate in
+  1-1 it hides the brittle plug it is explaining, and three "?" boards stand in one screen there. A speech bubble over the sign
+  would keep the walk line free.
+- **Low contrast enemies.** The pale snow raptor almost disappears against the frost-veiled pale mountains of 1-2 and 1-4.
+- Decor icicles still hang inside the tunnels of 1-1 (the boss's hazard shape, see the fourth review).

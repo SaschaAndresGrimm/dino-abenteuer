@@ -320,8 +320,9 @@ function pickups() {
   }
   for (const c of L.cps) {
     if (!c.on && Math.abs(p.x - c.x) < 40 && p.y > c.y - 140 && p.y <= c.y + 4) {
-      c.on = true; G.cp = { x: c.x, y: c.y, area: G.area }; SFX.checkpoint(); toast('Zwischenstopp!', '#9fe3a0');
+      c.on = true; c.at = G.t; G.cp = { x: c.x, y: c.y, area: G.area }; SFX.checkpoint(); toast('Zwischenstopp!', '#9fe3a0');
       burst(c.x, c.y - 90, 14, ['#7fd67a', '#ffe08a', '#fff'], 220, 400, 6, 0.7);
+      for (let i = 0; i < 2; i++) G.rings.push({ x: c.x, y: c.y - 128, r: 8, t: 0.6, delay: 0.35 + i * 0.12 }); // the flag reaches the top: the knob flashes
     }
   }
   if (L.goal && p.x > L.goal.x - 20 && p.y <= L.goal.y + 4 && p.y > L.goal.y - 200) finishLevel();

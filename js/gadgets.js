@@ -50,7 +50,7 @@ function updatePlats(dt) {
       if (platBlocked(L, pl, pl.dir) || far > MOVER.range * TILE) { pl.dir = -pl.dir; pl.x = Math.max(pl.x, pl.x0); pl.y = Math.min(pl.y, pl.y0); }
       else if (pl.kind === 'H') pl.x += d; else pl.y += d;
     } else { // falling branch
-      if (pl.state === 'shake') { pl.t -= dt; if (pl.t <= 0) { pl.state = 'fall'; pl.vy = 0; SFX.crack(); } }
+      if (pl.state === 'shake') { pl.t -= dt; if (pl.t <= 0) { pl.state = 'fall'; pl.vy = 0; SFX.crack(); burst(pl.x + pl.w / 2, pl.y + pl.h / 2, 10, BRANCH.chips, 220, 800, 5, 0.7); } } // snap: splinters
       else if (pl.state === 'fall') { pl.vy = Math.min(pl.vy + FALLP.grav * dt, 900); pl.y += pl.vy * dt; if (pl.y > L.ph + 100) { pl.state = 'gone'; pl.t = FALLP.back; } }
       else if (pl.state === 'gone') { pl.t -= dt; if (pl.t <= 0 && !overlap(boxOf(G.p), { x: pl.x0, y: pl.y0 - 10, w: pl.w, h: pl.h + 10 })) { pl.state = 'idle'; pl.y = pl.y0; pl.grow = 1; } }
       if (pl.grow) pl.grow = Math.max(0, pl.grow - dt * 3);
@@ -74,7 +74,7 @@ function platLand(L, p) {
     const top = pl.y, prev = p.py + Math.min(0, pl.dy) - 1; // a rising lift may come up to meet the feet
     if (prev <= top + 2 + Math.max(0, pl.dy) && p.y >= top - 1) {
       p.y = top; p.vy = 0; p.plat = pl;
-      if (pl.kind === 'L' && pl.state === 'idle') { pl.state = 'shake'; pl.t = FALLP.shake; SFX.creak(); }
+      if (pl.kind === 'L' && pl.state === 'idle') { pl.state = 'shake'; pl.t = FALLP.shake; SFX.creak(); burst(pl.x + pl.w / 2, pl.y + pl.h, 6, BRANCH.chips, 90, 700, 4, 0.6); } // bark crumbles off underneath
       return true;
     }
   }
@@ -253,13 +253,51 @@ function drawPlats(L, cam) {
       for (let k = 6; k < pl.w - 6; k += 14) ell(x + k + 4, y + 1, 7, 3.5, 0, k % 28 ? '#5fc35a' : '#4aa848');
       const ax = x + pl.w / 2, ay = y + pl.h + 10, sx = pl.kind === 'H' ? 1 : 0; // a small arrow shows the way it moves
       ctx.save(); ctx.globalAlpha *= 0.55; ctx.translate(ax, ay); ctx.rotate(pl.kind === 'H' ? (pl.dir > 0 ? 0 : Math.PI) : (pl.dir > 0 ? Math.PI / 2 : -Math.PI / 2)); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-4, -6); ctx.lineTo(-4, 6); ctx.closePath(); ctx.fillStyle = '#fff3c0'; ctx.fill(); ctx.restore(); void sx;
-    } else { // a dry branch with cracks: it will drop
-      rr(x, y, pl.w, pl.h, 8); ctx.fillStyle = vgrad(y, y + pl.h, '#d8b48a', '#a8825a'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
-      ctx.strokeStyle = 'rgba(80,50,20,.7)'; ctx.lineWidth = 1.8; for (let k = 18; k < pl.w; k += 30) { ctx.beginPath(); ctx.moveTo(x + k, y + 2); ctx.lineTo(x + k + 5, y + 9); ctx.lineTo(x + k + 1, y + pl.h - 2); ctx.stroke(); }
-      for (const k of [10, pl.w - 16]) { ctx.beginPath(); ctx.moveTo(x + k, y + pl.h); ctx.lineTo(x + k + 6, y + pl.h + 10); ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.stroke(); ctx.lineWidth = 2; ctx.strokeStyle = '#a8825a'; ctx.stroke(); }
-    }
+    } else drawBranch(pl, x, y);
     ctx.restore();
   }
+}
+// L: a dead, grey-brown branch with snapped pale ends, peeling bark and a crack in the middle, so it reads as "this will break"
+// next to the warm, mossy movers. Stood on, it sags at the crack (the crack opens underneath); then it snaps and the halves tumble apart.
+const BRANCH = { sag: 0.07, spread: 0.0025, tumble: 260, chips: ['#a08a70', '#64513f', '#e8d4ad'] }; // rad the halves bend while shaking; spread per px fallen; px of fall for the full tumble; bark chip colours
+function drawBranch(pl, x, y) {
+  const w = pl.w, h = pl.h, mid = x + w / 2, fell = Math.max(0, pl.y - pl.y0);
+  const s = pl.state === 'shake' ? 1 - pl.t / FALLP.shake : pl.state === 'fall' ? 1 : 0;
+  const bend = BRANCH.sag * s + (pl.state === 'fall' ? Math.min(0.9, fell / BRANCH.tumble) : 0);
+  for (const side of [-1, 1]) { // two halves hinge at the top of the crack
+    ctx.save(); ctx.translate(mid + side * fell * BRANCH.spread * 40, y); ctx.rotate(-side * bend); ctx.translate(-mid, -y);
+    ctx.beginPath(); ctx.rect(side < 0 ? x - 30 : mid, y - 40, w / 2 + 30, h + 60); ctx.clip();
+    branchLog(x, y, w, h, pl.x0, s);
+    ctx.restore();
+  }
+}
+function branchLog(x, y, w, h, seed, s) {
+  const mid = x + w / 2, r = k => hash(seed * 0.37 + k * 7.1);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // a twig with two dry leaves sticks up near one end
+  const tx = x + w * (r(1) < 0.5 ? 0.22 : 0.74), lean = r(2) < 0.5 ? -1 : 1;
+  ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(tx, y + 3); ctx.quadraticCurveTo(tx + lean * 4, y - 8, tx + lean * 12, y - 14); ctx.stroke();
+  ctx.strokeStyle = '#8a7258'; ctx.lineWidth = 2.5; ctx.stroke();
+  for (const [dx, dy, a] of [[lean * 12, -14, lean * 0.9], [lean * 5, -8, -lean * 0.6]]) { ctx.save(); ctx.translate(tx + dx, y + dy); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(lean * 5, 0, 6, 3, 0, 0, Math.PI * 2); ctx.fillStyle = '#b8823e'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = INK; ctx.stroke(); ctx.restore(); }
+  // the log: knobbly top, ragged snapped ends
+  ctx.beginPath(); ctx.moveTo(x + 5, y + 1);
+  for (let k = 1; k < 6; k++) ctx.lineTo(x + 5 + (w - 10) * k / 6, y + (k % 2 ? -1.5 : 1));
+  ctx.lineTo(x + w - 5, y + 1); ctx.lineTo(x + w + 1, y + h * 0.3); ctx.lineTo(x + w - 3, y + h * 0.5); ctx.lineTo(x + w + 2, y + h * 0.75); ctx.lineTo(x + w - 5, y + h);
+  ctx.lineTo(x + 5, y + h); ctx.lineTo(x - 2, y + h * 0.7); ctx.lineTo(x + 2, y + h * 0.45); ctx.lineTo(x - 1, y + h * 0.2); ctx.closePath();
+  ctx.fillStyle = vgrad(y, y + h, '#a08a70', '#64513f'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  // peeling bark: broken grain lines and a few knots
+  ctx.strokeStyle = 'rgba(40,25,10,.5)'; ctx.lineWidth = 1.6;
+  for (const gy of [6, 12]) for (let gx = x + 8; gx < x + w - 14; gx += 22) { const l = 8 + r(gx + gy) * 10; ctx.beginPath(); ctx.moveTo(gx + r(gx) * 6, y + gy); ctx.lineTo(gx + l, y + gy + (r(gx * 3) - 0.5) * 2); ctx.stroke(); }
+  for (let kx = x + 30; kx < x + w - 20; kx += 46) { if (Math.abs(kx - mid) < 14) continue; ell(kx, y + h * 0.5, 4, 2.6, 0, '#5a4636'); ell(kx - 1, y + h * 0.5 - 1, 1.8, 1.1, 0, '#b8a283'); }
+  ell(x + 8, y + 4, 5, 2, 0, 'rgba(255,240,215,.25)'); // a little light on the top
+  // pale snapped wood at both ends
+  for (const ex of [x + 3, x + w - 3]) { ell(ex, y + h * 0.5, 3.2, h * 0.32, 0, '#e8d4ad'); ctx.strokeStyle = 'rgba(120,80,40,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(ex, y + h * 0.5, 1.4, h * 0.16, 0, 0, Math.PI * 2); ctx.stroke(); }
+  // the crack in the middle: a dark zigzag from below that opens while the branch sags
+  const gap = 1.5 + s * 3;
+  ctx.beginPath(); ctx.moveTo(mid - gap, y + h + 1); ctx.lineTo(mid - 3, y + h * 0.55); ctx.lineTo(mid + 2, y + h * 0.35); ctx.lineTo(mid - 1, y + 3 - s * 3);
+  ctx.lineTo(mid + 3, y + h * 0.35); ctx.lineTo(mid, y + h * 0.55); ctx.lineTo(mid + 2 + gap, y + h + 1); ctx.closePath();
+  ctx.fillStyle = '#2a1a0e'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = '#e8d4ad'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(mid - 5, y + h * 0.6); ctx.lineTo(mid - 9, y + h * 0.75); ctx.moveTo(mid + 5, y + h * 0.4); ctx.lineTo(mid + 9, y + h * 0.3); ctx.stroke(); // splinters
 }
 // Feuerschale: a stone bowl on a post with a flame; it burns brighter for a moment after Rex lights up
 function drawBowls(L, cam) {
