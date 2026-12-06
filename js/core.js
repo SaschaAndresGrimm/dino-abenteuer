@@ -27,9 +27,9 @@ window.addEventListener('resize', resize); resize();
 // =====================================================================
 // Never rename or remove fields: add new ones with a default in buildSave and a type in SAVE_TYPES.
 const SAVE_KEY = 'dinoAbenteuer.v1';
-const SAVE_TYPES = { amber: 'number', done: 'object', best: 'object', rexName: 'string', oliName: 'string', fabioName: 'string', equip: 'object', volMusic: 'number', volSfx: 'number', at: 'number', sparks: 'object', story: 'object', secret: 'object' };
+const SAVE_TYPES = { amber: 'number', done: 'object', best: 'object', rexName: 'string', oliName: 'string', fabioName: 'string', equip: 'object', volMusic: 'number', volSfx: 'number', at: 'number', sparks: 'object', story: 'object', secret: 'object', medals: 'object' };
 function buildSave(raw) {
-  const s = { amber: 0, done: {}, best: {}, rexName: 'Rexi', oliName: 'Oli', fabioName: 'Fabio', equip: { jacket: 0, fabioJacket: 1, fire: 0, chili: 0 }, volMusic: 4, volSfx: 4, at: 0, sparks: {}, story: {}, secret: {} };
+  const s = { amber: 0, done: {}, best: {}, rexName: 'Rexi', oliName: 'Oli', fabioName: 'Fabio', equip: { jacket: 0, fabioJacket: 1, fire: 0, chili: 0 }, volMusic: 4, volSfx: 4, at: 0, sparks: {}, story: {}, secret: {}, medals: {} };
   if (raw && typeof raw === 'object') for (const k in SAVE_TYPES) if (typeof raw[k] === SAVE_TYPES[k] && raw[k] !== null) s[k] = raw[k];
   s.equip = Object.assign({ jacket: 0, fabioJacket: 1, fire: 0, chili: 0 }, s.equip);
   s.story = Object.assign({}, s.story); // story beats seen: intro, thaw

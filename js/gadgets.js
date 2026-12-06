@@ -258,6 +258,23 @@ function drawPlats(L, cam) {
     ctx.restore();
   }
 }
+// Feuerschale: a stone bowl on a post with a flame; it burns brighter for a moment after Rex lights up
+function drawBowls(L, cam) {
+  for (const b of L.bowls) {
+    const x = b.x - cam.x, y = b.y - cam.y; if (x < -60 || x > W + 60) continue;
+    const k = b.lit || 0, f = 1 + 0.12 * Math.sin(T * 14 + b.x) + k * 0.5;
+    glow(x, y - 54, 70 * f, '255,140,50', 0.5 + k * 0.3);
+    ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(x - 7, y); ctx.lineTo(x - 5, y - 30); ctx.lineTo(x + 5, y - 30); ctx.lineTo(x + 7, y); ctx.closePath(); ctx.fillStyle = vgrad(y - 30, y, '#b8b2a6', '#7e786c'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); // post
+    ctx.beginPath(); ctx.moveTo(x - 22, y - 38); ctx.quadraticCurveTo(x - 20, y - 22, x, y - 22); ctx.quadraticCurveTo(x + 20, y - 22, x + 22, y - 38); ctx.closePath(); ctx.fillStyle = vgrad(y - 40, y - 20, '#cfc9bc', '#8a8478'); ctx.fill(); ctx.stroke(); // bowl
+    for (const [dx, h, c] of [[-8, 26, '#ff7a2a'], [8, 22, '#ff7a2a'], [0, 38, '#ffb02e']]) { // flames
+      const w = Math.sin(T * 11 + dx + b.x) * 3;
+      ctx.beginPath(); ctx.moveTo(x + dx - 9, y - 38); ctx.quadraticCurveTo(x + dx - 7 + w, y - 38 - h * 0.6 * f, x + dx + w, y - 38 - h * f); ctx.quadraticCurveTo(x + dx + 7 + w, y - 38 - h * 0.5 * f, x + dx + 9, y - 38); ctx.closePath();
+      ctx.fillStyle = c; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(x - 4, y - 38); ctx.quadraticCurveTo(x, y - 52 * f, x + 4, y - 38); ctx.closePath(); ctx.fillStyle = '#fff3b0'; ctx.fill();
+  }
+}
 function drawSprings(L, cam) { // bounce fern: a koru (unfurling fern frond) under a broad leaf pad
   for (const s of L.springs) {
     const x = s.x - cam.x, y = s.y - cam.y; if (x < -60 || x > W + 60) continue;

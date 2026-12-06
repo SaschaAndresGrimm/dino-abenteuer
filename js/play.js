@@ -181,7 +181,7 @@ function startLevel(li) { // li: index into LEVELS, or a level definition (tests
   const def = typeof li === 'number' ? LEVELS[li] : li;
   const level = parseLevel(def), L = level.areas[0];
   const p = newPlayer(L.start.x, L.start.y);
-  G = { li, def, level, area: 0, L, p, sparks: new Array(level.sparkTotal).fill(false), set: newSetPieces(def), skills: def.skills || ALL_SKILLS, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
+  G = { li, def, level, area: 0, L, p, sparks: new Array(level.sparkTotal).fill(false), set: newSetPieces(def), skills: def.skills || ALL_SKILLS, t: 0, amber: 0, falls: 0, kos: 0, hits: 0, hearts: MAX_HEARTS, maxH: MAX_HEARTS, chain: 0, pops: [], shots: [], spits: [], rings: [], roarCd: 0, roarT: 0, roars: 0, shake: 0, freeze: 0, ko: false,
     cp: { x: L.start.x, y: L.start.y, area: 0 }, fallT: 0, done: 0, paused: false, warp: null, sign: null, prevJump: false, inp: { x: 0, run: false, jump: false, jumpPressed: false },
     cam: { x: 0, y: 0, look: 110 } };
   if (def.boss) G.boss = newBoss(def.boss, L);
@@ -192,7 +192,7 @@ function startLevel(li) { // li: index into LEVELS, or a level definition (tests
 }
 // Switch to another area of the level (main map, cave). Enemies and items keep their state; shots and rings stay behind.
 function setArea(i) {
-  G.area = i; G.L = G.level.areas[i]; G.shots = []; G.rings = []; parts = [];
+  G.area = i; G.L = G.level.areas[i]; G.shots = []; G.spits = []; G.rings = []; parts = [];
 }
 
 // =====================================================================
@@ -285,6 +285,7 @@ function stepPlay(dt, raw) {
   updateRoar(dt);
   updateItems(dt);
   updateEnemies(dt);
+  updateSpits(dt);
   updateBumps(dt);
   updatePops(dt);
   updateCamera(dt);
@@ -298,6 +299,10 @@ function pickups() {
     if (overlap(box, { x: a.x - 14, y: a.y - 14, w: 28, h: 28 })) {
       a.got = true; G.amber++; SFX.amber(G.amber); burst(a.x, a.y, 6, ['#ffe08a', '#ffa520', '#fff'], 160, 200, 5, 0.4); flyAmber(a.x, a.y);
     }
+  }
+  for (const b of L.bowls) { // a Feuerschale gives Feuer-Rex again whenever he has lost the fire (never a softlock at a fire gate)
+    b.lit = Math.max(0, b.lit - 1 / 60);
+    if (!p.fire && Math.abs(p.x - b.x) < 34 && p.y > b.y - 110 && p.y <= b.y + 6) { b.lit = 1; powerFire(); }
   }
   for (const c of L.cps) {
     if (!c.on && Math.abs(p.x - c.x) < 40 && p.y > c.y - 140 && p.y <= c.y + 4) {
@@ -322,7 +327,7 @@ function respawn() {
   Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.feather = feather; p.inv = 1;
   if (G.ko) { G.hearts = G.maxH; G.ko = false; }
   if (G.boss) bossRespawn();
-  resetWeka(G.L); resetShells(G.L);
+  resetWeka(G.L); resetShells(G.L); resetEnemyStates(G.L);
   for (const A of G.level.areas) { resetPlats(A); clearSpawned(A); }
   resetSetPieces();
   snapCamera();
@@ -375,7 +380,22 @@ function finishLevel(secret = false) {
   save.best[k] = Math.max(save.best[k] || 0, G.amber);
   const old = save.sparks[k] || []; G.newSparks = G.sparks.filter((s, i) => s && !old[i]).length;
   save.sparks[k] = G.sparks.map((s, i) => !!(s || old[i]));
+  awardMedals(k);
   writeSave();
+}
+
+// Medals: three goals for mastery, saved per level (save.medals[id]). The game never stops anyone from finishing, the medals are for
+// the ones who want more: no hit (and no fall) all level, every amber, every Glutfunke (levels with sparks only).
+const MEDALS = [
+  { id: 'clean', name: 'Unversehrt', hint: 'Ohne Treffer und Sturz' },
+  { id: 'amber', name: 'Bernstein', hint: 'Alle Bernsteine' },
+  { id: 'sparks', name: 'Glutfunken', hint: 'Alle Glutfunken', needs: 'sparks' },
+];
+const medalsOf = sparkTotal => MEDALS.filter(m => m.needs !== 'sparks' || sparkTotal > 0); // the medals a level offers
+function awardMedals(id) {
+  const had = save.medals[id] || {}, now = { clean: G.hits === 0 && G.falls === 0, amber: G.amber >= G.total, sparks: (save.sparks[id] || []).length > 0 && save.sparks[id].every(Boolean) };
+  G.newMedals = []; save.medals[id] = Object.assign({}, had);
+  for (const m of medalsOf(G.level.sparkTotal)) if (now[m.id] && !had[m.id]) { save.medals[id][m.id] = true; G.newMedals.push(m.id); }
 }
 
 // =====================================================================

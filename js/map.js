@@ -272,6 +272,7 @@ function drawMapNode(n, i) {
   const sp = save.sparks[n.id] || [], st = levelSparkTotal(n.id);
   if (open && st) for (let k = 0; k < st; k++) drawGlutfunke(n.x - (st - 1) * 9 + k * 18, n.y + 24, 0.32, 0, !sp[k]); // the level's Glutfunken
   if (open && n.kind !== 'sign' && done && (save.best[n.id] || 0) >= levelAmberTotal(n.id)) { glow(n.x - 24, n.y - 22, 20, '255,190,80', 0.6); drawAmber(n.x - 24, n.y - 22, 9); } // all amber
+  if (open && n.kind !== 'sign' && done && medalsOf(levelSparkTotal(n.id)).every(m => (save.medals[n.id] || {})[m.id])) drawStar(n.x + 24, n.y + 24, 9, '#ffd34d'); // every medal of the level
 }
 function drawMapFort(open, done) { // the fern fortress: two stone towers and a gate, a frost flag (a green one once Zack is beaten)
   ell(0, 8, 48, 12, 0, 'rgba(0,0,0,.3)');
@@ -293,6 +294,8 @@ function drawMapInfo() {
   const total = levelAmberTotal(n.id), line = done ? `Bernstein: ${save.best[n.id] || 0} / ${total}` : n.kind === 'fort' ? 'Hier wartet Frost-Raptor Zack!' : 'Neu!';
   const go = lastKind === 'touch' ? 'Tippen' : BTN_SHORT[lastKind].jump;
   fitTxt(`${line} · ${go}: Los!`, W / 2, y + 56, bw - 40, 19, '#7a4a20', 'center', 'normal'); // fonts differ between machines: shrink to fit
+  const md = medalsOf(levelSparkTotal(n.id)), got = save.medals[n.id] || {}; // the level's medals, lit when earned
+  if (md.length) { ctx.fillStyle = 'rgba(40,24,10,.7)'; rr(x + bw - 22 - md.length * 38, y - 30, md.length * 38 + 22, 34, 17); ctx.fill(); md.forEach((m, i) => drawMedal(m.id, x + bw - 22 - md.length * 38 + 29 + i * 38, y - 13, 12, !!got[m.id], T + i)); }
   if (sidePlateOf(mapS.at) >= 0 && lastKind !== 'touch') { // the secret path
     ctx.fillStyle = 'rgba(40,20,70,.75)'; rr(W / 2 - 130, y - 40, 260, 28, 14); ctx.fill();
     fitTxt(`${btnText('{down}', lastKind, BTN_NAMES)}: Geheimpfad`, W / 2, y - 20, 236, 18, '#fff3c0', 'center');

@@ -13,7 +13,8 @@ test('level count matches the bot loop', async ({ page }) => {
 // while he is dizzy; everywhere else it runs right, jumps at walls, gaps and enemies and double-jumps near the apex.
 function playBot(li) {
   __game.start(li);
-  const g = __game.G, T_ = __game.TILE, solid = __game.solid, stand = __game.standable; // the game's own tile rules
+  const g = __game.G; for (const A of g.level.areas) A.exit2 = null; // the bot plays the main path to the real goal (secret exits have their own tests)
+  const T_ = __game.TILE, solid = __game.solid, stand = __game.standable; // the game's own tile rules
   let hold = 0, steps = 0, stuck = 0, back = 0;
   const bossBot = () => {
     const b = g.boss, p = g.p;
@@ -92,10 +93,34 @@ function playBot(li) {
     if (Math.abs(dx) > 8) return { x: Math.sign(dx) };
     return p.onGround ? { jump: true, jumpEdge: true } : { jump: true };
   };
+  // Stampfer plug: a brittle floor (B) in the ground row ahead. Walk onto its middle, jump, Stampfer through it; the tunnel rule crawls on.
+  const plugBot = () => {
+    const p = g.p, fx = Math.floor(p.x / T_), fy = Math.floor((p.y + 4) / T_);
+    let tx = -1; for (let k = 0; k <= 6 && tx < 0; k++) if (tileC(fx + k, fy) === 'B') tx = fx + k;
+    if (tx < 0) return null;
+    let x1 = tx; while (tileC(x1 + 1, fy) === 'B') x1++;
+    const dx = (tx + x1 + 1) / 2 * T_ - p.x;
+    if (p.pound) return { down: true };
+    if (p.onGround) return Math.abs(dx) > 14 ? { x: Math.sign(dx), run: false } : { x: 0, jump: true, jumpEdge: true };
+    if (Math.abs(dx) < 14 && p.vy > -150) return { down: true };
+    return { x: Math.abs(dx) > 4 ? Math.sign(dx) : 0, jump: true };
+  };
+  // Ice door: ice (I) in the ground row within 5 tiles. Without fire go back to the fire bowl; with fire stand a few tiles away and shoot until there is a gap.
+  let fireCd = 0;
+  const fireBot = () => {
+    const p = g.p, L = g.L; fireCd--;
+    const fx = Math.floor(p.x / T_), fy = Math.floor((p.y - 4) / T_);
+    let k = 0; for (let j = 1; j <= 5 && !k; j++) if (tileC(fx + j, fy) === 'I') k = j;
+    if (!k || !p.onGround) return null;
+    if (!p.fire) return L.bowls.length ? { x: -1, run: true } : null;
+    if (k > 3) return { x: 1 };
+    if (fireCd <= 0 && g.shots.length < 2) { fireCd = 25; return { x: 0, fireEdge: true }; }
+    return { x: 0 };
+  };
   while (!g.done && steps < 60 * 180) {
     const fight = g.boss && bossBot();
     if (fight) { __game.input(fight); hold--; __game.steps(1); steps++; continue; }
-    const gad = swBot() || fernBot();
+    const gad = swBot() || fernBot() || plugBot() || fireBot();
     if (gad) { __game.input(gad); hold = 0; __game.steps(1); steps++; continue; }
     const p = g.p, ahead = p.x + p.w / 2 + 40;
     // a hedgehog is roared at (wait until the roar is ready); a snapping fern is passed while it is down
@@ -105,6 +130,9 @@ function playBot(li) {
     stuck = p.onGround && Math.abs(p.vx) < 1 ? stuck + 1 : 0;
     if (stuck > 20) { back = 40; stuck = 0; } // pressed against a wall: back off and take a run-up
     if (back > 0) { back--; __game.input({ x: -1 }); __game.steps(1); steps++; continue; }
+    // a low tunnel (free at the feet, solid at head height): duck and crawl through, stay down until there is room to stand
+    const tunnel = p.onGround && ((!solid(ahead, p.y - 10) && solid(ahead, p.y - p.h + 10)) || (p.duck && !roomToStand(g.L, p)));
+    if (tunnel) { __game.input({ x: 1, down: true }); hold = 0; __game.steps(1); steps++; continue; }
     const wall = solid(ahead, p.y - 10) || solid(ahead, p.y - p.h + 10);
     const gap = p.onGround && !stand(p.x + p.w / 2 + 24, p.y + 4) && !stand(p.x + p.w / 2 + 70, p.y + 4);
     const foe = g.L.enemies.some(e => !e.knocked && !e.gone && e.x - p.x > 0 && e.x - p.x < 170 && Math.abs(e.y - p.y) < 70);
@@ -137,7 +165,7 @@ test('the level maps are well formed: ids, one start, one goal, no stray charact
       if ((s.match(/R/g) || []).length > 1) out.push(`level ${i + 1}: at most one secret exit R`);
       if ((s.match(/G/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one G`);
       if (!!L.boss !== (s.match(/Z/g) || []).length > 0) out.push(`level ${i + 1}: boss levels need one Z, others none`);
-      const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9KDZyuqHVLxjXNnYWgsezldpR\/\\]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
+      const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9KDZyuqHVLxjXNnYWgsezldpRacT\/\\]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
       if (/^w1-/.test(L.id) && (s.match(/g/g) || []).length !== 3) out.push(`level ${i + 1}: needs 3 Glutfunken`);
       const signs = rows => rows.join('').replace(/[^iuq]/g, '').length;
       if (signs(L.map) !== (L.signs || []).length) out.push(`level ${i + 1}: ${signs(L.map)} signposts, ${(L.signs || []).length} texts`);

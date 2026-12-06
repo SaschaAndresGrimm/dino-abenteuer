@@ -74,6 +74,10 @@ const SFX = {
   warpIn() { [784, 659, 523, 392, 262].forEach((f, i) => tone(f, f * 0.98, 0.09, 'square', 0.06, i * 0.07)); },
   warpOut() { [262, 392, 523, 659, 784].forEach((f, i) => tone(f, f * 1.02, 0.09, 'square', 0.06, i * 0.07)); },
   steal() { [1320, 990, 1480].forEach((f, i) => tone(f, f * 0.9, 0.07, 'square', 0.06, i * 0.06)); noise(0.08, 0.1, 3000, 0.02); }, // a cheeky triple chirp
+  charge() { tone(300, 760, 0.28, 'sawtooth', 0.07); noise(0.2, 0.16, 2200); },
+  swoop() { tone(900, 200, 0.4, 'sawtooth', 0.06); noise(0.3, 0.12, 2800); },
+  spit() { tone(500, 1100, 0.1, 'square', 0.07); noise(0.1, 0.14, 3000); },
+  clonk() { tone(1200, 700, 0.1, 'square', 0.08); tone(300, 200, 0.12, 'triangle', 0.12); noise(0.05, 0.15, 3500); },
   warn() { tone(880, 880, 0.08, 'square', 0.08); tone(880, 880, 0.08, 'square', 0.08, 0.14); },
   bossHit() { tone(220, 90, 0.3, 'sawtooth', 0.12); noise(0.2, 0.3, 900); tone(660, 990, 0.15, 'triangle', 0.1, 0.12); },
   crash() { noise(0.35, 0.4, 500); tone(90, 40, 0.35, 'sine', 0.35); },

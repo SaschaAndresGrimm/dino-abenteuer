@@ -642,21 +642,61 @@ function drawEnemies(L, cam) {
   for (const e of L.enemies) {
     if (e.gone) continue;
     const x = e.x - cam.x, y = e.y - cam.y; if (x < -120 || x > W + 120) continue;
+    const tp = e.tele > 0 && !e.knocked ? clamp(1 - e.tele / ENEMY[e.kind].tele, 0, 1) : -1; // 0..1 while an attack is announced
     ctx.save();
     if (e.knocked) { ctx.translate(x, y - e.h / 2); ctx.rotate(e.spin); ctx.scale(1, -1); ctx.translate(-x, -(y - e.h / 2)); }
     else if (e.kind !== 'ptero') ell(x, y + 2, e.w * 0.45, 4, 0, 'rgba(0,0,0,.2)'); // flyers cast no ground shadow
+    if (tp >= 0) glow(x, y - e.h / 2, 80, '255,70,50', 0.3 + 0.25 * Math.sin(T * 30)); // red: an attack is coming
     if (e.stun > 0 && !e.knocked) { ctx.translate(x, y); ctx.rotate(Math.sin(T * 18) * 0.06); ctx.translate(-x, -y); } // dizzy
-    if (e.kind === 'weta') drawWeta(x, y, 1, e.ph, e.dir < 0); // all sprites face right; flip when moving left
-    else if (e.kind === 'raptor') oRaptor(x, y, 0.42, e.ph, e.dir < 0, SNOW_RAPTOR);
-    else if (e.kind === 'ptero') oPtero(x, y - e.h / 2, 0.62, e.ph, e.dir < 0, FROST_PTERO);
+    else if (tp >= 0 && e.kind !== 'ptero') { ctx.translate(x, y); ctx.scale(1 + 0.1 * tp, 1 - 0.14 * tp); ctx.translate(-x, -y); } // crouch before the attack
+    else if (e.kind === 'raptor' && e.st === 'rest') { ctx.translate(x, y); ctx.rotate(0.05 + Math.sin(T * 14) * 0.02); ctx.translate(-x, -y); } // panting after a charge
+    const sx = tp >= 0 && e.kind === 'ptero' ? Math.sin(T * 50) * 2.5 * tp : 0; // a diver shakes before it swoops
+    if (e.kind === 'weta') drawWeta(x, y, 1.25, e.ph, e.dir < 0); // all sprites face right; flip when moving left
+    else if (e.kind === 'raptor') oRaptor(x, y, 0.5, e.ph, e.dir < 0, SNOW_RAPTOR);
+    else if (e.kind === 'ptero') oPtero(x + sx, y - e.h / 2, 0.62, e.ph, e.dir < 0, FROST_PTERO);
     else if (e.kind === 'snowball') drawSnowball(x, y, e.w / 2, e.spin || 0);
     else if (e.kind === 'snail') drawSnail(x, y, e.ph, e.dir < 0, e.shell, e.slide ? (e.spin = (e.spin || 0) + e.slide * 0.35) : 0, e.shell && !e.slide && e.shellT < SHELL.wiggle);
     else if (e.kind === 'hog') drawHog(x, y, e.ph, e.dir < 0, e.stun > 0);
     else if (e.kind === 'plant') drawPlant(x, y, e.prog, e.ph, e.stun > 0);
+    else if (e.kind === 'beetle') drawBeetle(x, y, e.ph, e.dir < 0, e.stun > 0, e.clonk || 0);
+    else if (e.kind === 'spitter') drawSpitter(x, y, e.ph, e.dir < 0, Math.max(0, tp), e.stun > 0);
     else if (e.kind === 'weka') { drawWeka(x, y, e.ph, e.dir < 0, e.loot, e.flee); if (e.loot && !e.flee && !e.knocked) otxt('Ätsch!', x, y - e.h - 22 + Math.sin(T * 6) * 3, 18, '#fff3b0', 'rgba(0,0,0,.7)', 4); }
     ctx.restore();
     if (e.stun > 0 && !e.knocked) stunStars(x, y - e.h - 12);
+    else if (tp >= 0) { const bx = x + (e.dir < 0 ? -26 : 26), by = y - e.h - 30 + Math.sin(T * 20) * 2; circle(bx, by, 15, INK); circle(bx, by, 12.5, '#ff4a3a'); otxt('!', bx, by + 1, 22, '#fff', INK, 3); } // the warning bubble
   }
+}
+// Schildkäfer: a steel-blue beetle with a domed shield; a plain stomp only goes Klong
+function drawBeetle(x, y, ph, flip, dizzy, clonk) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const step = Math.sin(ph * 2.2), bob = Math.abs(step) * 1.2;
+  for (const [lx, k] of [[-14, 1], [-2, -1], [10, 1]]) { ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(lx, -8); ctx.lineTo(lx + step * k * 4 - 3, -1); ctx.stroke(); }
+  ctx.translate(0, -bob);
+  ctx.beginPath(); ctx.moveTo(-24, -9); ctx.quadraticCurveTo(-24, -34, 0, -34); ctx.quadraticCurveTo(22, -34, 24, -9); ctx.closePath(); // the shield
+  ctx.fillStyle = vgrad(-34, -8, '#cfe3f5', '#7d9fc0', '#4b6d93'); ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke();
+  ctx.strokeStyle = 'rgba(30,50,80,.6)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -33); ctx.lineTo(0, -10); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, -20, 14, 3.6, 5.2); ctx.stroke();
+  ell(-8, -27, 8, 3, -0.4, `rgba(255,255,255,${0.55 + clonk * 1.2})`); // shine (flashes on a Klong)
+  ell(23, -12, 9, 7.5, 0, INK); ell(23, -12, 7.4, 5.8, 0, '#3f4f66'); // head under the rim
+  circle(26, -14, 2.6, '#fff'); circle(26.6, -14, 1.2, INK);
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(27, -17); ctx.quadraticCurveTo(34, -26, 36 + Math.sin(T * 4) * 2, -27); ctx.stroke();
+  ctx.restore();
+}
+// Eis-Spucker: a squat, pale-blue frost lizard with ice crystals on its back; its cheeks swell (prog 0..1) before it spits
+function drawSpitter(x, y, ph, flip, prog, dizzy) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(flip ? -1 : 1, 1); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const bob = Math.sin(ph * 1.5) * 1.2;
+  for (const lx of [-12, 12]) { ell(lx, -3, 9, 5, 0, INK); ell(lx, -3.5, 7.3, 3.8, 0, '#7fb0d6'); }
+  ctx.translate(0, bob);
+  for (let i = 0; i < 4; i++) { const cx = -16 + i * 9, h = 12 + (i % 2) * 5; ctx.beginPath(); ctx.moveTo(cx - 4, -26); ctx.lineTo(cx, -26 - h); ctx.lineTo(cx + 4, -26); ctx.closePath(); ctx.fillStyle = '#e8f6ff'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = INK; ctx.stroke(); } // ice crystals
+  ell(-3, -20, 25, 17, 0, INK); ell(-3, -20, 22.5, 14.6, 0, vgrad(-36, -4, '#a9d3ee', '#5e95c0'));
+  ell(-3, -13, 15, 7, 0, 'rgba(255,255,255,.45)'); // belly
+  const sw = 1 + prog * 0.6; // swelling cheek
+  ell(20, -17, 12 * sw, 11 * sw, 0, INK); ell(20, -17, 10 * sw, 9 * sw, 0, vgrad(-28, -6, prog > 0 ? '#e8fbff' : '#b9dcf1', '#7fb6dc'));
+  if (prog > 0) glow(26, -17, 26 * sw, '190,235,255', 0.35 + prog * 0.4);
+  ell(15, -30, 7, 7, 0, INK); circle(15, -30, 5.4, '#fff'); circle(16.2, -30, 2.6, dizzy ? '#7a8aa0' : INK); // big eye
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(24, -13); ctx.lineTo(32 + prog * 3, -13); ctx.stroke(); // mouth
+  ctx.restore();
 }
 function drawItems(L, cam, rising) {
   for (const it of L.items) {
@@ -724,6 +764,14 @@ function drawShots(cam) {
     ctx.globalAlpha = 1;
   }
 }
+function drawSpits(cam) {
+  for (const q of G.spits) {
+    const x = q.x - cam.x, y = q.y - cam.y;
+    glow(x, y, 26, '170,225,255', 0.55);
+    for (let k = 1; k <= 3; k++) { ctx.globalAlpha = 0.4 / k; circle(x - q.vx * 0.012 * k, y - q.vy * 0.012 * k, SPIT.r - k * 2, '#d8f0ff'); }
+    ctx.globalAlpha = 1; circle(x, y, SPIT.r + 2, INK); circle(x, y, SPIT.r, '#e8f8ff'); circle(x - 3, y - 3, 3.5, '#fff');
+  }
+}
 function drawRings(cam) {
   for (const r of G.rings) {
     if (r.delay > 0) continue;
@@ -743,6 +791,7 @@ function drawPlay() {
   drawTiles(L, cam);
   drawPlats(L, cam);
   drawSprings(L, cam);
+  drawBowls(L, cam);
   drawCannons(L, cam);
   drawHints(L, cam);
   drawStumps(L, cam);
@@ -760,6 +809,7 @@ function drawPlay() {
   drawForeground(cam);
   downHint(cam);
   drawShots(cam);
+  drawSpits(cam);
   drawRings(cam);
   drawPops(cam);
   ctx.save(); ctx.translate(0, -cam.y); drawParts(cam.x); ctx.restore();
@@ -956,23 +1006,36 @@ function drawMenu() {
   });
   button('Zurück', W / 2 - 110, 450, 220, 52, menuBack, { icon: icon('back'), color: '#e8dcc0', size: 24 });
 }
+// A round medal: a heart (no hit), an amber or a spark; dim when not earned yet
+function drawMedal(id, x, y, r, on, t = 0) {
+  ctx.save(); ctx.globalAlpha *= on ? 1 : 0.45;
+  if (on) glow(x, y, r * 2.2, '255,200,80', 0.5);
+  circle(x, y, r + 2.5, INK); circle(x, y, r, on ? '#ffd34d' : '#9c968a'); circle(x, y, r - 4, on ? '#fff0a8' : '#c8c2b6');
+  if (id === 'clean') drawHeart(x, y + 1, r / 22, on); else if (id === 'amber') drawAmber(x, y, r * 0.52); else drawGlutfunke(x, y, r / 34, t, !on);
+  ctx.restore();
+}
 function drawResults() {
-  const a = clamp((G.done - resultsAt()) * 4, 0, 1);
+  const a = clamp((G.done - resultsAt()) * 4, 0, 1), md = medalsOf(G.level.sparkTotal), got = save.medals[G.def.id] || {};
   ctx.save(); ctx.globalAlpha = a;
-  panel(270, 100, 420, 330);
-  txt('Geschafft!', W / 2, 150, 42, '#3b2410');
-  drawAmber(W / 2 - 70, 214, 18); txt(`${G.amber} / ${G.total}`, W / 2 + 20, 216, 32, '#7a4a20');
-  if (G.bonus) txt(`+${G.bonus}`, W / 2 + 112, 216, 26, '#2e8a3a');
+  panel(270, 70, 420, 390);
+  txt('Geschafft!', W / 2, 118, 42, '#3b2410');
+  drawAmber(W / 2 - 70, 178, 18); txt(`${G.amber} / ${G.total}`, W / 2 + 20, 180, 32, '#7a4a20');
+  if (G.bonus) txt(`+${G.bonus}`, W / 2 + 112, 180, 26, '#2e8a3a');
   const s = Math.floor(G.t), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
-  txt(`Zeit ${mm}:${ss}`, W / 2 + 90, 262, 22, '#3b2410', 'center', 'normal');
-  const had = (save.sparks[G.def.id] || []); G.sparks.forEach((on, i) => drawGlutfunke(W / 2 - 130 + i * 44, 262, 0.75, T + i, !(on || had[i])));
-  if (G.secretExit) txt(G.firstSecret ? 'Geheimausgang gefunden!' : 'Geheimausgang!', W / 2, 298, 22, '#8a5cc0');
-  else if (G.def.boss && G.firstWin) txt('Der Glutstein ist dein!', W / 2, 298, 22, '#c0501a');
-  else if (G.amber >= G.total) txt('Alle Bernsteine!', W / 2, 298, 22, '#2e8a3a');
-  else if (G.newSparks) txt(G.newSparks === 1 ? 'Neuer Glutfunke!' : `${G.newSparks} neue Glutfunken!`, W / 2, 298, 22, '#c0501a');
+  txt(`Zeit ${mm}:${ss}`, W / 2 + 90, 226, 22, '#3b2410', 'center', 'normal');
+  const had = (save.sparks[G.def.id] || []); G.sparks.forEach((on, i) => drawGlutfunke(W / 2 - 130 + i * 44, 226, 0.75, T + i, !(on || had[i])));
+  if (G.secretExit) txt(G.firstSecret ? 'Geheimausgang gefunden!' : 'Geheimausgang!', W / 2, 264, 22, '#8a5cc0');
+  else if (G.def.boss && G.firstWin) txt('Der Glutstein ist dein!', W / 2, 264, 22, '#c0501a');
+  else if (G.newMedals && G.newMedals.length) txt(G.newMedals.length === 1 ? 'Neue Medaille!' : `${G.newMedals.length} neue Medaillen!`, W / 2, 264, 22, '#c0501a');
+  else if (G.newSparks) txt(G.newSparks === 1 ? 'Neuer Glutfunke!' : `${G.newSparks} neue Glutfunken!`, W / 2, 264, 22, '#c0501a');
+  md.forEach((m, i) => { // the medals of this level: earned ones shine, new ones bounce
+    const mx = W / 2 + (i - (md.length - 1) / 2) * 118, isNew = G.newMedals && G.newMedals.includes(m.id);
+    drawMedal(m.id, mx, 318 - (isNew ? Math.abs(Math.sin(T * 5)) * 5 : 0), 24, !!got[m.id], T + i);
+    txt(m.name, mx, 358, 15, got[m.id] ? '#3b2410' : '#7a7468', 'center', 'normal');
+  });
   ctx.restore();
   if (a >= 1) {
-    button('Weiter', W / 2 + 8, 334, 170, 62, () => goMap(), { icon: icon('play') });
-    button('Nochmal', W / 2 - 178, 334, 170, 62, () => restartLevel(), { icon: icon('loop'), color: '#e8dcc0', size: 24 });
+    button('Weiter', W / 2 + 8, 380, 170, 62, () => goMap(), { icon: icon('play') });
+    button('Nochmal', W / 2 - 178, 380, 170, 62, () => restartLevel(), { icon: icon('loop'), color: '#e8dcc0', size: 24 });
   }
 }

@@ -19,6 +19,8 @@ Static terrain only asks "can you reach it?". Moving and reacting terrain asks "
 - Two simple enemies in the right spots beat one tough enemy on flat ground.
 - The best enemies become tools: a snowball that knocks out a raptor, a stomp that bounces you to a high ledge.
 
+Enemies **think**, not just patrol: they notice Rex, announce an attack (crouch, red glow, '!') and then commit to it, which gives the player a moment to react and the level designer a rhythm. A raptor that charges, a ptero that swoops and a spitter that lobs ice need different answers than "jump over". A shield beetle asks for the Stampfer, a hedgehog for fire, a slide or a roar.
+
 Shape counts as much as content: hills and slopes make the ground a place (rolling downhill is a reward, a slope slide is a shortcut), a foreground layer puts leaves in front of Rex, and a second route over the top (amber trail, bounce fern, running jump) gives good players something to find. Critters change the rules: a snail shell is a weapon, a hedgehog cannot be stomped, a snapping fern is timed.
 
 ## 4. An easy main path, hard and hidden extras
@@ -28,6 +30,7 @@ Shape counts as much as content: hills and slopes make the ground a place (rolli
 - Secrets: hidden blocks, walls you can walk through, a stump to a side area, a route over the top. A secret should be hinted (a coin trail, a crack, a sound), never pure luck.
 
 ## 5. Reward playing well
+Each level has three **medals**: no hit and no fall, all amber, all Glutfunken. They never block anything; they are what a good player comes back for.
 Speed and skill pay: a running jump that reaches a shortcut, stomp chains that pay amber, a Glutfunke at the end of a risky route. A good player moves faster and with more style than a beginner on the same level.
 
 ## 6. Rhythm and set pieces

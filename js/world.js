@@ -8,7 +8,7 @@ const ONEWAY = { '=': 1 };
 const SLOPE = { '/': 1, '\\': 1 }; // 45° slopes, one tile each: '/' climbs to the right, '\\' climbs to the left. Not solid for walls: the ground height follows the diagonal (slopeFloor). Needs ground (#) under it.
 const BLOCKS = { 'A': 1, 'E': 1, 'F': 1, 'B': 1, 'U': 1, 'I': 1, 'X': 1, 'Y': 1 }; // blocks react to a bump from below (see hitBlock); Y is a hidden block, solid only for Rex's head
 const DECOR = { b: 'bush', f: 'fern', t: 'tree', m: 'shroom' };
-const ENEMY_CHARS = { w: 'weta', r: 'raptor', v: 'ptero', y: 'weka', l: 'snail', d: 'hog', p: 'plant' };
+const ENEMY_CHARS = { w: 'weta', r: 'raptor', v: 'ptero', y: 'weka', l: 'snail', d: 'hog', p: 'plant', a: 'beetle', c: 'spitter' };
 const SIGN_WHO = { i: null, u: 'tua', q: 'kiwi' }; // signposts and helper animals that talk like one
 
 // A level has areas: area 0 is the main map (def.map), more areas (def.areas[i].map, e.g. a cave) are reached through
@@ -23,7 +23,7 @@ function parseLevel(def) {
 // One area: the tile grid (entities removed) and lists of amber, enemies, items, decoration, signs, stumps, checkpoints, start and goal.
 function parseArea(rows, theme, signTexts) {
   const h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const L = { theme, w, h, pw: w * TILE, ph: h * TILE, grid: [], amber: [], decor: [], signs: [], warps: [], cps: [], enemies: [], items: [], bumps: [], gates: [], bossSpot: null, exit2: null, plats: [], stops: new Set(), appear: [], springs: [], sparks: [], cannons: [], fgs: [], hidden: [], sw: false, start: { x: 2 * TILE, y: (h - 3) * TILE }, goal: null };
+  const L = { theme, w, h, pw: w * TILE, ph: h * TILE, grid: [], amber: [], decor: [], signs: [], warps: [], cps: [], enemies: [], items: [], bumps: [], gates: [], bossSpot: null, exit2: null, plats: [], stops: new Set(), appear: [], springs: [], bowls: [], sparks: [], cannons: [], fgs: [], hidden: [], sw: false, start: { x: 2 * TILE, y: (h - 3) * TILE }, goal: null };
   for (let ty = 0; ty < h; ty++) {
     const row = [];
     for (let tx = 0; tx < w; tx++) {
@@ -52,6 +52,7 @@ function parseArea(rows, theme, signTexts) {
       else if (c === 'x') L.stops.add(tx + ',' + ty); // invisible: a moving platform turns here
       else if (c === 'e') L.appear.push({ tx, ty }); // a bridge piece that appears in the boss's second phase
       else if (c === 'j') L.springs.push({ x: cx, y: by, sq: 0 });
+      else if (c === 'T') L.bowls.push({ x: cx, y: by, lit: 0 }); // a fire bowl: touch it and Rex breathes fire (as often as he likes)
       else if (c === 'z') L.fgs.push({ x: cx, y: by }); // a bush in front of Rex (he can walk behind it)
       else if (c === 'g') L.sparks.push({ x: cx, y: ty * TILE + TILE / 2, got: false, i: 0 });
       else if (c === 's') L.cannons.push({ x: cx, y: by, t: 1.2, kick: 0 });

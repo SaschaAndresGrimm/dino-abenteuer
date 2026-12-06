@@ -67,3 +67,15 @@ Not done / deferred:
 - The fortress has one small hill, a hedgehog and a fern only; 1-3 stays a canopy level with one hill at the end.
 - The fortress has no secret exit (its boss fight is the finale).
 - Everything here is untested by a child yet: tune the numbers in `MOVES`, `SHELL`, `COLLAPSE`, `GOALBAR` after play-testing with Oli and Fabio.
+
+## Second review (December 2026): enemies, density, stakes
+
+The first round added shapes and critters; playing it still felt "rough, too simple, boring enemies". Findings and what was done:
+
+1. **Enemies only patrolled.** Raptor, wētā and ptero now sense Rex and attack after a telegraph (charge, hop-chase, swoop), plus two new kinds: the **shield beetle** (needs the Stampfer) and the **frost spitter** (lobs ice, dodged with a jump or a step). Raptors and wētās are bigger on screen. See CLAUDE.md "Enemies that think".
+2. **Too little to do between the set pieces.** Not the length (a level is 30-60 s of running) but the density: ~20 new encounters in 1-1 to 1-4 (mixed kinds, a flyer over flat stretches, the last stretch of 1-3 as a gauntlet). The bot test did not play 1-2 at all (it took the secret exit at tile 28); the bot now ignores `R`.
+3. **Moves were decorative, nothing was at stake.** 1-3 ends in a hollow trunk that must be crawled through (duck), the beetle rewards the Stampfer, and every level has three **medals** (no hit, all amber, all Glutfunken) on the results card and the map. Falling still costs nothing and there is still no game over.
+
+Third round (move gates): the Stampfer plug in 1-1 (brittle floor in front of a tall wall, crawl corridor, shaft) and the ice door with a fire bowl `T` in 1-2. The bowl is the answer to the softlock problem (a used Chili block cannot be used twice): fire is always one touch away. The bot learned both (`plugBot`, `fireBot`).
+
+Not done: shorter levels (nothing was cut; secret exits and set pieces depend on the columns), mid-boss fights per level, any child play-testing of the new numbers (`ENEMY.*` tele/charge/dive times, `SPIT`).
