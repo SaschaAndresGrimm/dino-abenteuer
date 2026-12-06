@@ -64,6 +64,8 @@ function drawBackdrop(cam) {
     if (fort && i === 1) fortBackWall(cam); // the fortress walls stand between the far hills and the near jungle
   });
   if (fort) { ctx.fillStyle = 'rgba(70,95,125,.28)'; ctx.fillRect(0, 0, W, H); drawSnow(0.5); } // Frostzahn's cold: a blue-grey veil and snow
+  const frost = frostAmount(G.def); // the jungle levels get colder towards his fortress, until the first Glutstein is back
+  if (frost > 0) { ctx.fillStyle = `rgba(140,180,225,${0.34 * frost})`; ctx.fillRect(0, 0, W, H); drawSnow(0.15 + 0.35 * frost); }
 }
 // Fern fortress: a grey stone wall with towers and frost flags, slow parallax
 function fortBackWall(cam) {
@@ -784,6 +786,7 @@ function stepMenu(raw) { // keyboard / gamepad: jump = continue (or back), roar 
   if (raw.jumpEdge) menuConfirm();
   else if (raw.roarEdge) menuBack();
   else if (m.page === 'controls' && raw.x && raw.x !== m.prevX) { const i = MENU_KINDS.findIndex(k => k[0] === m.kind); m.kind = MENU_KINDS[(i + raw.x + 3) % 3][0]; SFX.click(); }
+  if (menu && m.page === 'main' && raw.x && raw.x !== m.prevX) { setMusicVol((save.volMusic ?? 4) + raw.x); SFX.click(); } // left/right change the music volume
   if (menu) menu.prevX = raw.x;
   if (G) G.prevJump = raw.jump; // a held jump must not fire when the menu closes
 }
@@ -791,15 +794,17 @@ function fitTxt(s, x, y, maxW, size, color, align = 'left', weight = 'bold') { s
 function drawMenu() {
   const m = menu;
   if (m.page === 'main') {
-    const inLevel = scene === 'play' && typeof G.li === 'number', rows = inLevel ? 4 : 2, top = 270 - (rows * 74 + 70) / 2;
+    const inLevel = scene === 'play' && typeof G.li === 'number', rows = inLevel ? 5 : 3, top = 270 - (rows * 74 + 70) / 2;
     panel(300, top, 360, rows * 74 + 96);
     txt('Menü', W / 2, top + 46, 38, '#3b2410');
     const at = i => top + 86 + i * 74;
     button('Weiter', W / 2 - 120, at(0), 240, 60, closeMenu, { icon: icon('play') });
     button('Steuerung', W / 2 - 120, at(1), 240, 60, () => { m.page = 'controls'; m.back = 'main'; }, { icon: icon('gear'), color: '#e8dcc0' });
+    button('Musik', W / 2 - 120, at(2), 240, 60, () => setMusicVol((save.volMusic ?? 4) >= 4 ? 0 : (save.volMusic ?? 4) + 1), { icon: icon(save.volMusic ? 'sound' : 'mute'), color: '#e8dcc0' });
+    for (let i = 0; i < 4; i++) circle(W / 2 + 80 + i * 12, at(2) + 30, 4, i < (save.volMusic ?? 4) ? '#c0501a' : 'rgba(0,0,0,.22)'); // volume pips
     if (inLevel) {
-      button('Neu starten', W / 2 - 120, at(2), 240, 60, () => { closeMenu(); restartLevel(); }, { icon: icon('loop'), color: '#e8dcc0' });
-      button('Zur Karte', W / 2 - 120, at(3), 240, 60, () => { closeMenu(); goMap(); }, { icon: icon('home'), color: '#e8dcc0' });
+      button('Neu starten', W / 2 - 120, at(3), 240, 60, () => { closeMenu(); restartLevel(); }, { icon: icon('loop'), color: '#e8dcc0' });
+      button('Zur Karte', W / 2 - 120, at(4), 240, 60, () => { closeMenu(); goMap(); }, { icon: icon('home'), color: '#e8dcc0' });
     }
     return;
   }
@@ -823,7 +828,8 @@ function drawResults() {
   const s = Math.floor(G.t), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
   txt(`Zeit ${mm}:${ss}`, W / 2 + 90, 262, 22, '#3b2410', 'center', 'normal');
   const had = (save.sparks[G.def.id] || []); G.sparks.forEach((on, i) => drawGlutfunke(W / 2 - 130 + i * 44, 262, 0.75, T + i, !(on || had[i])));
-  if (G.amber >= G.total) txt('Alle Bernsteine!', W / 2, 298, 22, '#2e8a3a');
+  if (G.def.boss && G.firstWin) txt('Der Glutstein ist dein!', W / 2, 298, 22, '#c0501a');
+  else if (G.amber >= G.total) txt('Alle Bernsteine!', W / 2, 298, 22, '#2e8a3a');
   else if (G.newSparks) txt(G.newSparks === 1 ? 'Neuer Glutfunke!' : `${G.newSparks} neue Glutfunken!`, W / 2, 298, 22, '#c0501a');
   ctx.restore();
   if (a >= 1) {

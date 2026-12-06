@@ -53,6 +53,7 @@ test('the game starts and draws without errors, also with the touch controls', a
   await page.mouse.click(...await at(480, 294)); // start card: Los geht's -> the map
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => __game.map.title)).toBe(false);
+  for (let i = 0; i < 12 && await page.evaluate(() => !!dlg); i++) { await page.waitForTimeout(350); await page.keyboard.press('Space'); await page.waitForTimeout(100); } // the intro card
   await page.keyboard.press('Space'); // enter the plate Rex stands on (the Übungs-Pfad)
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => __game.scene)).toBe('play');

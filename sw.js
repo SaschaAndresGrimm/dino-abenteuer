@@ -2,7 +2,7 @@
 // A new release has a new cache name (stamped by the deploy workflow); its service worker precaches everything
 // (all or nothing), then takes over, and the page reloads itself at a quiet moment (the start card).
 const CACHE = 'dino-abenteuer-dev'; // the deploy workflow replaces this with 'dino-abenteuer-<commit>'
-const FILES = ['./', 'index.html', 'js/core.js', 'js/art.js', 'js/helpers.js', 'js/characters.js', 'js/audio.js', 'js/levels.js', 'js/world.js', 'js/enemies.js', 'js/boss.js', 'js/gadgets.js', 'js/input.js', 'js/play.js', 'js/draw.js', 'js/map.js', 'js/main.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
+const FILES = ['./', 'index.html', 'js/core.js', 'js/art.js', 'js/helpers.js', 'js/characters.js', 'js/audio.js', 'js/levels.js', 'js/world.js', 'js/enemies.js', 'js/boss.js', 'js/gadgets.js', 'js/input.js', 'js/play.js', 'js/draw.js', 'js/story.js', 'js/music.js', 'js/map.js', 'js/main.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });

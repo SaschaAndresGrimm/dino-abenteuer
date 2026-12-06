@@ -10,6 +10,8 @@ test('the map: the start card, locked plates, walking and entering a level', asy
     const out = { scene: __game.scene, title: m().title };
     __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({}); __game.steps(1);
     out.afterTitle = m().title;
+    out.intro = !!dlg; for (let i = 0; i < 16 && dlg; i++) { __game.steps(20); __game.input({ jump: true, jumpEdge: true }); __game.steps(1); __game.input({}); __game.steps(1); __game.steps(60); } // read the intro card through
+    out.introDone = !dlg && __game.save.story.intro === true;
     out.open = __game.MAP_NODES.map((n, i) => nodeOpen(i));
     __game.input({ x: 1 }); __game.steps(80); __game.input({}); __game.steps(2); // walk to 1-1; holding keeps walking only to open plates
     out.at = m().at;
@@ -20,6 +22,8 @@ test('the map: the start card, locked plates, walking and entering a level', asy
   expect(r.scene).toBe('map');
   expect(r.title).toBe(true);
   expect(r.afterTitle).toBe(false);
+  expect(r.intro).toBe(true); // the first start tells the story
+  expect(r.introDone).toBe(true);
   expect(r.open).toEqual([true, true, false, false, false, false]); // Übung and 1-1 are open from the start
   expect(r.at).toBe(1);
   expect(r.level).toBe('w1-1');
@@ -27,7 +31,7 @@ test('the map: the start card, locked plates, walking and entering a level', asy
 
 test('finishing a level saves it, opens the next plate and Rex walks over on the map', async ({ page }) => {
   const r = await page.evaluate(() => {
-    __game.restartSave({ at: 1 }); __game.start('w1-1'); const g = __game.G;
+    __game.restartSave({ at: 1, story: { intro: true } }); __game.start('w1-1'); const g = __game.G;
     g.amber = 7; finishLevel(); __game.steps(5);
     const saved = { done: __game.save.done['w1-1'], best: __game.save.best['w1-1'] };
     goMap(); __game.input({}); __game.steps(200);

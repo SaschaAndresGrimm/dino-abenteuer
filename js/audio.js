@@ -86,5 +86,7 @@ const SFX = {
   rumble() { noise(1.2, 0.3, 220); tone(70, 45, 1.0, 'sine', 0.25); },
   splash() { noise(0.4, 0.3, 2400); tone(500, 180, 0.3, 'sine', 0.1); },
   laugh() { [523, 494, 523, 440].forEach((f, i) => tone(f, f * 0.94, 0.11, 'sawtooth', 0.06, i * 0.13)); },
+  blip(p = 1) { tone(360 * p, 400 * p, 0.04, 'square', 0.035); }, // one letter of a speech line; p = the speaker's pitch
+  thaw() { noise(1.4, 0.18, 500); tone(70, 50, 1.2, 'sine', 0.25); [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f * 1.01, 0.5, 'triangle', 0.1, 0.3 + i * 0.16)); },
   goal() { [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, f, i === 5 ? 0.6 : 0.14, 'square', 0.08, i * 0.12)); [262, 330, 392, 523].forEach((f, i) => tone(f, f, 0.5, 'triangle', 0.12, 0.36 + i * 0.12)); },
 };

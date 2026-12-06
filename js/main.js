@@ -12,7 +12,8 @@ function uiTap(p) { // taps that are not on a button
   return false;
 }
 function uiConfirm() { // Enter
-  if (menu) menuConfirm();
+  if (dlg) dlgAdvance();
+  else if (menu) menuConfirm();
   else if (scene === 'map') mapConfirm();
   else if (G && G.done > resultsAt() + 0.2) goMap();
 }
@@ -21,6 +22,7 @@ function step(dt) {
   if (window.updateReady && scene === 'map' && mapS.title) { window.updateReady = false; location.reload(); return; } // new release: reload on the start card
   const raw = testOverride ? Object.assign({ x: 0, down: false, run: false, jump: false, jumpEdge: false, fireEdge: false, roarEdge: false, pause: false, restart: false }, testOverride) : pollInput();
   if (testOverride) testOverride.jumpEdge = testOverride.fireEdge = testOverride.roarEdge = false;
+  if (dlg) { stepDialog(dt, raw); return; } // a story card holds the game still
   if (scene === 'play') stepPlay(dt, raw);
   else if (scene === 'map') stepMap(dt, raw);
 }
@@ -31,6 +33,7 @@ function draw() {
   buttons = [];
   if (scene === 'play') drawPlay();
   else if (scene === 'map') drawMap();
+  if (dlg) drawDialog();
   ctx.restore();
 }
 function frame(now) {
@@ -41,12 +44,13 @@ function frame(now) {
   draw();
 }
 initMap();
+startMusic();
 requestAnimationFrame(frame);
 
 // Test hook: tests freeze the loop (manual) and drive steps with a fixed input.
 window.__game = {
   get G() { return G; }, get save() { return save; }, get scene() { return scene; }, get menu() { return menu; }, get map() { return mapS; },
-  PHYS, REX, REX_BIG, MOVES, TILE, LEVELS, ZACK, MAP_NODES,
+  PHYS, REX, REX_BIG, MOVES, TILE, LEVELS, ZACK, MAP_NODES, MUS, THEMES, composeTheme, musicWant, musicPump,
   manual(on = true) { manual = on; },
   input(o) { testOverride = o ? Object.assign({}, o) : null; },
   press() { if (testOverride) { testOverride.jump = true; testOverride.jumpEdge = true; } },

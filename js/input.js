@@ -7,7 +7,7 @@
 // a d-pad on the left, four face buttons in a diamond on the right (bottom jump, left run/fire, top roar, right free for later).
 // Down (d-pad, ↓ / S) ducks on the ground, smashes down in the air (Stampfer), with jump drops through a bridge, enters tree stumps.
 // Keyboard: arrows / A D move, ↓ / S down, Space / Up / W / K jump, Shift / J / X run (a press also breathes fire),
-//           E / B roar, P / Esc pause, R restart.
+//           E / B roar, P / Esc pause, R restart, M music on/off.
 // Gamepad (standard mapping): stick or d-pad moves, bottom (A) or right (B) face button jumps, left (X) runs and breathes fire,
 //           top (Y) or a shoulder button roars, Start pauses.
 // Touch: the d-pad reads the finger's offset from its centre (slide between left and right without lifting).
@@ -35,6 +35,7 @@ window.addEventListener('keydown', e => {
     if (ROAR_KEYS.includes(e.code)) kbRoarEdge = true;
     if (e.code === 'KeyP' || e.code === 'Escape') kbPauseEdge = true;
     if (e.code === 'KeyR') kbRestartEdge = true;
+    if (e.code === 'KeyM') toggleMusic();
     if (e.code === 'Enter') uiConfirm();
   }
   keys[e.code] = true;
@@ -59,6 +60,7 @@ canvas.addEventListener('pointerdown', e => {
   audioUnlock(); e.preventDefault();
   const p = toLogical(e);
   if (e.pointerType !== 'mouse') { touchMode = true; lastKind = 'touch'; }
+  if (dlg) { dlgAdvance(); return; } // a story card takes every tap
   if (hitButtons(p.x, p.y)) return;
   if (uiTap(p)) return;
   const z = e.pointerType !== 'mouse' || touchMode ? touchZone(p) : null;
