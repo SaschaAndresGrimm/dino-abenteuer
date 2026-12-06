@@ -638,7 +638,7 @@ function drawGlutstein(x, y, s = 1) { // a Glutstein: a faceted, glowing ember s
   ctx.restore();
 }
 function drawEnemies(L, cam) { for (const e of L.enemies) if (!e.gone && !e.held) drawEnemy(e, cam); }
-function drawHeld(cam) { const e = G.p.held; if (e && !e.gone) drawEnemy(e, cam); } // in Rex's jaws: drawn after him
+function drawHeld(cam) { const e = G.p.held; if (e && e.pot) drawSpring(e, cam); else if (e && !e.gone) drawEnemy(e, cam); } // in Rex's jaws: drawn after him
 function drawEnemy(e, cam) {
   {
     const x = e.x - cam.x, y = e.y - cam.y; if (x < -120 || x > W + 120) return;

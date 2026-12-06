@@ -319,6 +319,7 @@ const bodyInWall = e => { // any solid tile inside the body's box?
 };
 function updateCarry(dt, inp) { // after updatePlayer: hold, wriggle, hit, throw
   const p = G.p, e = p.held; if (!e) return;
+  if (e.pot) { placePot(p, e); if (!inp.run) releaseHeld('set'); return; } // a Farntopf is only ever set down
   if (e.gone || e.knocked) { p.held = null; e.held = false; return; }
   placeHeld(p);
   if (e.kind === 'snail') e.shellT -= dt; else e.stun -= dt;
@@ -331,6 +332,7 @@ function updateCarry(dt, inp) { // after updatePlayer: hold, wriggle, hit, throw
 }
 function releaseHeld(mode) { // 'throw', 'set' (put down in front) or 'free' (it wriggled out, or Rex got hit)
   const p = G.p, e = p.held; if (!e) return;
+  if (e.pot) { p.held = null; dropPot(p, e); return; }
   p.held = null; e.held = false; e.vx = 0; e.vy = 0; e.noGrab = G.t + (mode === 'free' ? 1.5 : 0.4); // no instant re-grab while run is still held
   if (bodyInWall(e)) e.x = p.x; // the snout is in a wall: let go over Rex instead
   if (e.kind === 'snail') e.kickCd = 0.3;
@@ -368,6 +370,36 @@ function bumpWall(e, wall) { // a shell or thrown critter flies into a wall: the
     if (c === 'B') { breakBlock(tx, ty); return; }
     if (BLOCKS[c] && c !== 'U') { hitBlock(tx, ty); return; }
   }
+}
+// ---------- the Farntopf (a bounce fern in a pot) ----------
+// Run held and walking into it on the ground: Rex picks it up. Letting go of run sets it down in front of him on the ground below
+// (no throw: it is a tool, not a weapon). Set down over a pit, it pops back to where it started; a respawn sends every pot home.
+function potGrab(L, p, inp) {
+  if (!inp.run || p.held || p.duck || p.pound || !p.onGround || G.done) return;
+  for (const s of L.springs) {
+    if (!s.pot || s.carried || Math.abs(s.y - p.y) > 6 || Math.abs(s.x - p.x) > p.w / 2 + POT.w / 2 || (Math.sign(s.x - p.x) || p.face) !== p.face) continue;
+    p.held = s; s.carried = true; SFX.grab(); placePot(p, s); pop(s.x, p.y - p.h - 20, 'Farntopf!');
+    if (!G.potTip) { G.potTip = true; toast(btnText('Lass {run} los: Rex stellt den Topf hin.'), '#ffe08a'); }
+    return;
+  }
+}
+function placePot(p, s) { s.x = p.x + p.face * (p.w / 2 + POT.w * 0.45); s.y = p.y - p.h * 0.15; }
+function dropPot(p, s) {
+  const L = G.L; s.carried = false; s.sq = 1;
+  let x = p.x + p.face * (p.w / 2 + POT.w / 2 + 2);
+  const row = Math.floor((p.y - 2) / TILE);
+  if (isSolid(L, Math.floor(x / TILE), row) || isSolid(L, Math.floor(x / TILE), row - 1)) x = p.x; // against a wall: at Rex's feet
+  const tx = Math.floor(x / TILE);
+  for (let ty = row; ty < L.h; ty++) {
+    if (isSlope(L, tx, ty)) break;
+    if (isSolid(L, tx, ty) || isOneWay(L, tx, ty)) { s.x = x; s.y = ty * TILE; SFX.land(false); dust(x, s.y, 4); return; }
+  }
+  if (p.onGround && !p.slope) { s.x = p.x; s.y = p.y; return; }
+  potHome(s, true);
+}
+function potHome(s, puff) {
+  s.carried = false; s.x = s.x0; s.y = s.y0;
+  if (puff) { SFX.puff(); burst(s.x, s.y - 20, 10, ['#9fe36a', '#e88d5c', '#fff'], 180, 300, 5, 0.5); }
 }
 // ---------- snapping fern ----------
 // Cycle: hidden (down s) -> rises (rise) -> snaps (up) -> sinks (sink). It stays down while Rex stands right next to it.

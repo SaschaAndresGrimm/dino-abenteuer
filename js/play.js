@@ -280,6 +280,7 @@ function stepPlay(dt, raw) {
     carryPlayer(p, L);
     updatePlayer(p, dt, inp, L);
     updateCarry(dt, inp);
+    potGrab(L, p, inp);
     const st = downEdge && !p.pound ? stumpUnder(L, p) : null;
     if (st && startWarp(st)) return;
     G.sign = nearSign(L, p);
@@ -336,6 +337,7 @@ function fellOut() {
 }
 function respawn() {
   releaseHeld('set');
+  for (const A of G.level.areas) for (const s of A.springs) if (s.pot) potHome(s, false); // every Farntopf goes home
   const p = G.p, big = p.big && !G.ko, fire = p.fire && !G.ko, feather = p.feather && !G.ko;
   if (G.cp.area !== G.area) setArea(G.cp.area);
   Object.assign(p, newPlayer(G.cp.x, G.cp.y, big, fire)); p.feather = feather; p.inv = 1;

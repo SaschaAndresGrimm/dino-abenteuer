@@ -20,7 +20,7 @@
 //          X switch block   N red block (solid until switched)   n blue block (solid after switching)   Y hidden block (amber)
 //          W wall you can walk through (looks like ground)   e bridge piece that appears in the boss's second phase
 //          / \ slope tiles, one tile each (/ climbs to the right, \ to the left; they need ground (#) under them)   z bush in front of Rex (walk behind it)
-//          T fire bowl (touch it: Rex breathes fire, as often as needed)
+//          T fire bowl (touch it: Rex breathes fire, as often as needed)   J Farntopf (a bounce fern in a pot: run held = Rex carries it, let go = he sets it down)
 //          a shield beetle (a plain stomp goes Klong; the Stampfer, a slide, fire, a shell or a stun beat it)   c frost spitter (stands still, lobs ice balls)
 //          l giant snail (a stomp = shell, kick the shell)   d hedgehog (spiky, no stomp)   p snapping fern (grows out of the ground in a cycle)   R secret exit (a second goal)
 // Level options: chase: { from, to } (tiles) a giant snowball chases Rex; rise: { from, top } icy water rises up to row top. collapse: { from, to } (tiles) the ground crumbles in a wave behind Rex.
@@ -108,8 +108,8 @@ const LEVELS = [
       '                                                                                                                                   g',
       '                                                                                                                                  ####',
       '                                                                                                                                      ###',
-      '                                               ooo                                                    oRoo                            ###                                                           ooo        ooo                       ooo',
-      '                                      g           a  w   t                                            SSSS                            ###                                                       f                                ooo             ooo',
+      '                                               ooo                                                    oRoo                            ###                                                           ooo        ooo   ooo                 ooo',
+      '                                      g           a  w   t                                            SSSS                            ###                                                       f                    SSS         ooo             ooo',
       '                                o            #################                                       o                                ###                                                   #############',
       '                                o            #################      ooo          YYY                o                                 ###                                                   #############',
       '                                o            #################                                   o v                                  ###        oo oo                                      #############   j',
@@ -129,6 +129,7 @@ const LEVELS = [
     id: 'w1-2', name: 'Farn-Hügel', theme: 'jungle', chase: { from: 174, to: 221 }, skills: W1_SKILLS,
     signs: [
       'Frostzahns Schneekanone! Spring über die Schneebälle oder hüpf drauf.',
+      'Ein Farntopf! Halte {run} und lauf hin: Rex trägt ihn. Stell ihn dort ab, wo du hoch hinauf willst!',
       'Ein Hang! Halte {down} beim Runterlaufen: Rex rutscht. Das haut die Raptoren um!',
       'Eine Riesenschnecke! Spring drauf, dann halte {run} und lauf zum Panzer: Rex packt ihn. Lass los: Wurf!',
       'Eine Feuerschale! Geh hin: Rex speit Feuer. Drück {run}, das Eistor schmilzt!',
@@ -137,17 +138,17 @@ const LEVELS = [
     ],
     map: [
       '                                                                                                 g',
-      '                            R                                                                                                             g',
-      '                           SSS                                                               oo',
+      '     ooo                    R                                                                                                             g',
+      '     SSS                   SSS                                                               oo',
       '                                                                                                     s                ##',
-      '                      ooo                                                                   ###########               ##',
+      '        o             ooo                                                                   ###########               ##',
       '                       YY                                                                   ###########               ##                                                                                g',
-      '                                                                                        ###############               ##                                         ooo',
+      '         o                                                                              ###############               ##                                         ooo',
       '                     i   l  o                                   v                       ###################           ##                                       w                                                                    f      G',
-      '                    /######\\ o                                                      #######################           ##                 YYY       s       ###########                                                           ###################',
+      '         o          /######\\ o                                                      #######################           ##                 YYY       s       ###########                                                           ###################',
       '                   /########\\ o                       ooo                s          #######################           ##                       ######      ###########                   ooo                           ooo       ###################',
       '                  /##########\\                                      #######     ###############################       II          S            ######      ###########       #####                 ###        ooo             ######################',
-      '  P  q   f     i /############\\   f r   w   a   r   f   w    c      #######   a ############################### i T   II  C   i   S   r    c   ######   i  ###########a  C   #########         w   ###            w           ######################',
+      '  P  q   f i J i /############\\   f r   w   a   r   f   w    c       Boooo#   a ############################### i T   II  C   i   S   r    c   ######   i  ###########a  C   #########         w   ###            w           ######################',
       '#########################################################################################################################################################################################   ############   ############   ##########################',
       '#########################################################################################################################################################################################   ############   ############   ##########################',
       '#########################################################################################################################################################################################   ############   ############   ##########################',

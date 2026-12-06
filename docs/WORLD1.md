@@ -21,6 +21,9 @@ Rules from CLAUDE.md still hold for every level: the main path needs only runnin
 ## Third pass: shape, new critters and a secret
 See [IMPROVEMENTS.md](IMPROVEMENTS.md). 1-1, 1-2, 1-4 got taller maps with hills and slopes (1-2's snowballs roll down them), 1-1 ends in a crumbling-ground sprint (`collapse`), 1-2 hides a secret exit `R` on a high ledge behind hidden blocks that leads to the bonus plate **Glühwurm-Grotte** (`bonus1`, a cave of amber and slides, no Glutfunken). New critters: snail (`l`) in 1-2 and 1-4, hedgehog (`d`) in 1-1 and 1-4, snapping fern (`p`) in 1-1 and 1-4. 1-3 got a snail on the first ground and a hill with a snail and a hedgehog before the goal (`Kronen-Abfahrt`); the fortress corridor got a small hill and a hedgehog (no snapping fern: the bot could not pass it next to the pit) and a stone step that keeps the hedgehog away from the secret shaft. 1-1 hides a secret exit behind two stacked bounce ferns (bonus plate `bonus3`, Hüpf-Höhle), 1-3 behind a lift that carries Rex up to a rock (`bonus4`, Lianen-Grotte); the fortress corridor got a snapping fern at the foot of the hill. 1-4 hides a second secret exit (a bounce fern throws Rex to a high ledge with `R`) that opens the bonus plate `bonus2`, the Weka-Schatzkammer.
 
+## Fourth pass: verbs
+Carry and throw, Volldampf and the Farntopf (see [IMPROVEMENTS.md](IMPROVEMENTS.md), third review). 1-1: the Volldampf sign at the crumbling ground and a stone island past the runway block that only a sprint double jump reaches. 1-2: a Farntopf at the start under a high ledge, the snail sign teaches grabbing, and the cannon block hides an amber tunnel behind a bright stone that only a thrown shell breaks. 1-4: the snail sign teaches grabbing the shell.
+
 ## Enemies
 - **Wētā** (exists): hops, stompable.
 - **Snow raptor** (exists): patrols, turns at edges.

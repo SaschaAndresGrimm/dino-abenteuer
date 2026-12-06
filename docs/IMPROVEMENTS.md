@@ -94,6 +94,13 @@ the world with his feet (stomp, slide, Stampfer) and fire. Two verbs were added,
    jump about one tile higher (6 instead of 5). A skill-expression layer for every level: good players flow faster and reach
    higher. Taught at the crumbling-ground sprint of 1-1. The main path never needs it (the bot plays without it).
 
-Next (not done): level spots that are built around these verbs (a shell that has to be carried over a pit to a switch, a sprint
-runway to a high secret), a carryable item that is not an enemy (a bounce-fern pot or a key stone), and play-testing the numbers
-(`SPRINT`, `CARRY`) with Oli.
+Then the spots built around them, each pinned by a test in `tests/carry.spec.js`:
+3. **Farntopf** (`J`): a bounce fern in a clay pot that Rex carries (run held) and sets down where he wants to go up: the fern idea
+   of the world, turned into a tool. 1-2 starts with one under a high stone ledge with amber (an amber trail points up at it).
+4. **Crack in the cannon block** (1-2): its face is a bright stone at ground height with an amber crawl tunnel behind it. Only a kicked
+   or thrown shell breaks it, so throwing the snail's shell from the hill clears the plain of enemies and opens the crack in one go.
+5. **Volldampf island** (1-1): a stone island with amber past the 13-tile runway block after the crumbling-ground sprint, reached
+   only by a Volldampf double jump; the amber arc over the gap is the trail to it.
+
+Next: play-test the numbers (`SPRINT`, `CARRY`, `POT`) with Oli; more spots of this kind in 1-3, 1-4 and the bonus caves (a shell
+thrown at a switch across a pit, a pot carried onto a moving plank).

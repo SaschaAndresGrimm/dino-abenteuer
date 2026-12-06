@@ -75,3 +75,74 @@ test('Volldampf: running flat out fills the meter, then Rex is faster and jumps 
   expect(r.height).toBeGreaterThan(5.4); // a running jump is about 5.1
   expect(r.drained).toBe(true);
 });
+
+test('the Farntopf: run held picks it up, letting go sets it down on the ground, it bounces, a respawn sends it home', async ({ page }) => {
+  await customMap(page, FLAT(' P   J                        '));
+  const r = await page.evaluate(() => {
+    const g = __game.G, s = g.L.springs[0], x0 = s.x;
+    __game.input({ x: 1, run: true }); for (let i = 0; i < 40 && !g.p.held; i++) __game.steps(1);
+    const held = g.p.held === s && s.carried; __game.steps(30);
+    __game.input({ x: 0 }); __game.steps(1);
+    const set = !s.carried && !g.p.held && s.y === g.p.y && s.x > x0 + 48;
+    // jump onto it from above: a bounce
+    g.p.x = s.x; g.p.vx = 0; g.p.y = s.y - 200; g.p.py = g.p.y; g.p.vy = 300; g.p.onGround = false; g.prevJump = true; __game.input({ jump: true }); let minVy = 0; // jump held, not a new press
+    for (let i = 0; i < 30; i++) { __game.steps(1); minVy = Math.min(minVy, g.p.vy); }
+    g.hearts = 1; hurt(g.p.x); __game.steps(80); // out of hearts: respawn, the pot goes home
+    return { held, set, minVy, held2: !!g.p.held, home: s.x === x0 };
+  });
+  expect(r.held).toBe(true); expect(r.set).toBe(true);
+  expect(r.minVy).toBeLessThan(-1000); // the held-jump bounce
+  expect(r.home).toBe(true);
+});
+
+test('1-2: the stone ledge over the start is reached with the Farntopf, not with a plain double jump', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const T = 48, attempt = usePot => { // drop onto the pot (or the bare ground) with jump held, double-jump near the top, steer onto the ledge
+      __game.start('w1-2'); const g = __game.G, p = g.p, pot = g.L.springs.find(s => s.pot);
+      pot.x = usePot ? 9.5 * T : 30 * T;
+      p.x = 9.5 * T; p.y = 10 * T; p.py = p.y; p.vy = 200; p.onGround = false; g.prevJump = true; let best = 99, jumped = !usePot;
+      for (let i = 0; i < 240; i++) {
+        const inp = { x: p.y < 3.2 * T ? -1 : 0, jump: true };
+        if (!usePot && p.onGround && !jumped) { inp.jumpEdge = true; jumped = true; } // the plain try: a full jump from the ground
+        if (!p.onGround && p.vy > -80 && p.airJumps === 0 && i > 5) inp.jumpEdge = true;
+        __game.input(inp); __game.steps(1); best = Math.min(best, p.y / T);
+        if (p.onGround && i > 20) break;
+      }
+      return { top: p.onGround ? p.y / T : null, x: p.x / T, best };
+    };
+    return { pot: attempt(true), plain: attempt(false) };
+  });
+  expect(r.pot.top, JSON.stringify(r)).toBe(2); // standing on the SSS ledge (row 2)
+  expect(r.plain.best, JSON.stringify(r)).toBeGreaterThan(2.5); // never gets the feet up there
+});
+
+test('1-2: a kicked or thrown shell breaks the bright stone in the cannon block and opens the amber tunnel', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    __game.start('w1-2'); const g = __game.G, T = 48, sn = g.L.enemies.find(e => e.kind === 'snail');
+    const before = __game.tile(69, 11);
+    sn.awake = true; hideSnail(sn); sn.x = 66 * T; sn.y = 12 * T; g.p.x = 30 * T; g.p.inv = 99;
+    kickShell(sn, 1); for (let i = 0; i < 60; i++) __game.steps(1);
+    return { before, after: __game.tile(69, 11), amberInside: g.L.amber.filter(a => a.y > 11 * T && a.y < 12 * T && a.x > 70 * T && a.x < 74 * T).length };
+  });
+  expect(r.before).toBe('B'); expect(r.after).toBe(' '); expect(r.amberInside).toBe(4);
+});
+
+test('1-1: the stone island past the runway block is reached at Volldampf, not with a plain running double jump', async ({ page }) => {
+  const r = await page.evaluate(() => {
+    const T = 48, attempt = sprint => {
+      __game.start('w1-1'); const g = __game.G, p = g.p; __game.SPRINT.charge = sprint ? 0.95 : 1e9;
+      p.x = 187.6 * T; p.y = 6 * T; p.py = p.y; p.vy = 0; p.onGround = true;
+      __game.input({ x: 1, run: true }); for (let i = 0; i < 200 && p.x < 199.4 * T; i++) __game.steps(1);
+      const full = p.sprint; __game.input({ x: 1, run: true, jump: true, jumpEdge: true }); __game.steps(1); let dj = false;
+      for (let i = 0; i < 150; i++) {
+        const inp = { x: 1, run: true, jump: true }; if (!dj && p.vy > -60) { inp.jumpEdge = true; dj = true; }
+        __game.input(inp); __game.steps(1); if (p.onGround) break;
+      }
+      return { full, row: p.onGround ? p.y / T : null, x: p.x / T };
+    };
+    return { sprint: attempt(true), run: attempt(false) };
+  });
+  expect(r.sprint.full).toBe(true);
+  expect(r.sprint.row, JSON.stringify(r)).toBe(5); // on the island
+  expect(r.run.row, JSON.stringify(r)).not.toBe(5);
+});

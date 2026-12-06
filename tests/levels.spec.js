@@ -46,11 +46,12 @@ function playBot(li) {
     const p = g.p, L = g.L;
     if (p.onGround) lastFern = null;
     if (p.boost && p.vy < 0) { // bouncing: hold jump and keep going right
-      let s0 = null; for (const s of L.springs) if (Math.abs(s.x - p.x) < 60 && (!s0 || Math.abs(s.x - p.x) < Math.abs(s0.x - p.x))) s0 = s;
+      let s0 = null; for (const s of L.springs) if (!s.pot && Math.abs(s.x - p.x) < 60 && (!s0 || Math.abs(s.x - p.x) < Math.abs(s0.x - p.x))) s0 = s;
       if (s0) lastFern = s0; return { x: 1, run: true, jump: true };
     }
     let t = null;
-    for (const s of L.springs) {
+    for (const s of L.springs) { // fixed ferns only: a Farntopf is for side rewards, never the main path
+      if (s.pot) continue;
       if (lastFern && s.x <= lastFern.x + 10) continue;
       const dx = s.x - p.x, top = s.y - SPRING.h;
       if (dx < (p.onGround ? 30 : -60) || dx > (p.onGround ? 260 : 700) || top < p.y - 3 * T_ || top > p.y + 14 * T_ || !needFern(s)) continue;
@@ -169,7 +170,7 @@ test('the level maps are well formed: ids, one start, one goal, no stray charact
       if ((s.match(/R/g) || []).length > 1) out.push(`level ${i + 1}: at most one secret exit R`);
       if ((s.match(/G/g) || []).length !== 1) out.push(`level ${i + 1}: needs exactly one G`);
       if (!!L.boss !== (s.match(/Z/g) || []).length > 0) out.push(`level ${i + 1}: boss levels need one Z, others none`);
-      const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9KDZyuqHVLxjXNnYWgsezldpRacT\/\\]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
+      const stray = s.replace(/[\n #S=ABEFUIoPCGhwrvbftmikO1-9KDZyuqHVLxjJXNnYWgsezldpRacT\/\\]/g, ''); if (stray) out.push(`level ${i + 1}: unknown tiles ${stray}`);
       if (/^w1-/.test(L.id) && (s.match(/g/g) || []).length !== 3) out.push(`level ${i + 1}: needs 3 Glutfunken`);
       const signs = rows => rows.join('').replace(/[^iuq]/g, '').length;
       if (signs(L.map) !== (L.signs || []).length) out.push(`level ${i + 1}: ${signs(L.map)} signposts, ${(L.signs || []).length} texts`);

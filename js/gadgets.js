@@ -8,6 +8,8 @@
 const MOVER = { speed: 95, range: 7, h: 18 };          // px/s; tiles it travels at most. H starts at its left end and moves right, V starts at its bottom and moves up; both turn at solid tiles, x markers, the range and their start
 const FALLP = { shake: 0.45, grav: 1500, back: 4 };     // falling branch: shakes, then drops; comes back after `back` s
 const SPRING = { v: 900, held: 1060, pound: 1180, w: 46, h: 24 }; // bounce fern: take-off speed, with jump held, from a Stampfer
+const POT = { h: 20, w: 40 }; // the Farntopf: a bounce fern in a clay pot (the fern sits h higher); Rex carries it like a shell
+const springTop = s => s.y - (s.lift || 0) - SPRING.h;
 const CANNON = { every: 3.2, reach: 1100, speed: 190 }; // snowball cannon: shot interval, only while Rex is this close, ball speed
 const CHASE = { r: 118, speed: 305, lead: 560 };        // giant snowball: radius, px/s (Rex runs 380, walks 230), starts this far behind Rex
 const COLLAPSE = { speed: 6.5, lead: 3, shake: 0.4 }; // crumbling ground: wave speed in tiles/s (Rex runs 7.9, walks 4.8), tiles the wave starts behind Rex, s a column shakes before it falls
@@ -87,7 +89,8 @@ function resetPlats(L) { for (const pl of L.plats) if (pl.kind === 'L') Object.a
 function springCheck(L, p, inp) {
   if (p.vy < 0) return false;
   for (const s of L.springs) {
-    const top = s.y - SPRING.h;
+    if (s.carried) continue;
+    const top = springTop(s);
     if (Math.abs(p.x - s.x) > SPRING.w / 2 + p.w / 2 - 8 || p.py > top + 6 || p.y < top) continue;
     const pound = p.pound === 'fall';
     p.y = top; p.vy = -(pound ? SPRING.pound : inp.jump ? SPRING.held : SPRING.v); p.boost = true; p.jumping = inp.jump; p.onGround = false; p.pound = null; p.airJumps = 0; p.coyote = 0;
@@ -275,9 +278,18 @@ function drawBowls(L, cam) {
     ctx.beginPath(); ctx.moveTo(x - 4, y - 38); ctx.quadraticCurveTo(x, y - 52 * f, x + 4, y - 38); ctx.closePath(); ctx.fillStyle = '#fff3b0'; ctx.fill();
   }
 }
-function drawSprings(L, cam) { // bounce fern: a koru (unfurling fern frond) under a broad leaf pad
-  for (const s of L.springs) {
-    const x = s.x - cam.x, y = s.y - cam.y; if (x < -60 || x > W + 60) continue;
+function drawSprings(L, cam) { for (const s of L.springs) if (!s.carried) drawSpring(s, cam); }
+function drawSpring(s, cam) { // bounce fern: a koru (unfurling fern frond) under a broad leaf pad; a Farntopf stands in a clay pot
+  {
+    let x = s.x - cam.x, y = s.y - cam.y; if (x < -60 || x > W + 60) return;
+    if (s.pot) { // terracotta pot with a rim and a little shine
+      const ph = POT.h, tw = POT.w / 2, bw = POT.w / 2 - 6;
+      ctx.beginPath(); ctx.moveTo(x - bw, y); ctx.lineTo(x - tw, y - ph); ctx.lineTo(x + tw, y - ph); ctx.lineTo(x + bw, y); ctx.closePath();
+      ctx.fillStyle = vgrad(y - ph, y, '#d9784a', '#a24d2a'); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.stroke();
+      rr(x - tw - 3, y - ph - 6, POT.w + 6, 9, 4); ctx.fillStyle = '#e88d5c'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(x - tw + 6, y - ph + 5, 4, ph - 9);
+      y -= s.lift;
+    }
     const q = s.sq || 0, h = SPRING.h * (1 - 0.45 * Math.sin(q * Math.PI)), top = y - h;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, top + 4); ctx.stroke(); ctx.strokeStyle = '#3f9e48'; ctx.lineWidth = 5; ctx.stroke();

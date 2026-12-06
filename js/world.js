@@ -52,6 +52,7 @@ function parseArea(rows, theme, signTexts) {
       else if (c === 'x') L.stops.add(tx + ',' + ty); // invisible: a moving platform turns here
       else if (c === 'e') L.appear.push({ tx, ty }); // a bridge piece that appears in the boss's second phase
       else if (c === 'j') L.springs.push({ x: cx, y: by, sq: 0 });
+      else if (c === 'J') L.springs.push({ x: cx, y: by, x0: cx, y0: by, sq: 0, pot: true, lift: POT.h }); // a Farntopf: a bounce fern in a pot that Rex can carry
       else if (c === 'T') L.bowls.push({ x: cx, y: by, lit: 0 }); // a fire bowl: touch it and Rex breathes fire (as often as he likes)
       else if (c === 'z') L.fgs.push({ x: cx, y: by }); // a bush in front of Rex (he can walk behind it)
       else if (c === 'g') L.sparks.push({ x: cx, y: ty * TILE + TILE / 2, got: false, i: 0 });
