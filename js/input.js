@@ -66,6 +66,8 @@ canvas.addEventListener('pointerdown', e => {
   const z = e.pointerType !== 'mouse' || touchMode ? touchZone(p) : null;
   if (z) { touches.set(e.pointerId, { zone: z, x: p.x, y: p.y, held: new Set() }); try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* not supported: moves still arrive */ } }
 });
+// iOS only counts a finished tap as a gesture that may start sound
+for (const ev of ['pointerup', 'touchend', 'click']) window.addEventListener(ev, audioUnlock, { passive: true });
 canvas.addEventListener('pointermove', e => { const t = touches.get(e.pointerId); if (t) { const p = toLogical(e); t.x = p.x; t.y = p.y; } });
 const endTouch = e => touches.delete(e.pointerId);
 canvas.addEventListener('pointerup', endTouch); canvas.addEventListener('pointercancel', endTouch);

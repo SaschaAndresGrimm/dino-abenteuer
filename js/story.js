@@ -10,7 +10,8 @@ const STORY = {
     { who: 'goetti', text: 'Ihr zwei! Spürt ihr das? Es wird immer kälter auf der Insel.' },
     { who: 'goetti', text: 'Das Feuerherz im Vulkan ist grau. Jemand hat seine sieben Glutsteine gestohlen!' },
     { who: 'frost', text: 'Hahaha! Ab jetzt ist für immer Winter! Mein Eispalast schmilzt nie mehr!', sfx: 'laugh' },
-    { who: 'goetti', text: 'Graf Frostzahn! {oli}, {fabio}, {rex}: Holt die Glutsteine zurück. Kiwi zeigt euch den Weg.' },
+    { who: 'goetti', text: 'Graf Frostzahn! {oli}, {fabio}, {rex}: Holt die Glutsteine zurück!' },
+    { who: 'kiwi', text: 'Ich zeige euch den Weg!' },
     { who: 'fabio', text: 'Ich brüll ihn weg!' },
   ],
   // before a plate, the first time Rex enters it (levelCard): a hint for the idea of the level, in the voice of a helper

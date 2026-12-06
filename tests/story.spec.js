@@ -23,7 +23,7 @@ test('the intro: first start only, every line has a speaker, a tap advances, Esc
     out.again = !!dlg; // seen: it does not come back
     return out;
   }, READ);
-  expect(r).toEqual({ open: true, lines: 5, guarded: true, finished: true, next: true, closed: true, saved: true, again: false });
+  expect(r).toEqual({ open: true, lines: 6, guarded: true, finished: true, next: true, closed: true, saved: true, again: false });
 });
 
 test('the card holds the game still and taps never reach the buttons beneath it', async ({ page }) => {
@@ -86,7 +86,7 @@ test('a save from before the story: finishing the fortress earlier still gets it
 test('every story line fits the card in three lines, even with long names', async ({ page }) => {
   const r = await page.evaluate(() => {
     save.oliName = 'Maximilian'; save.fabioName = 'Bartholomäus'; save.rexName = 'Tyrannosaurus';
-    const w = 880 - 214 - 70, out = [];
+    const w = (880 - 214 - 70) / 1.2, out = []; // 20% wider fonts than this machine's: CI and phones differ
     for (const k in STORY) for (const l of STORY[k]) { const n = wrapLines(fmt(l.text), w, 25).length; if (n > 3) out.push(`${k}: ${l.text} (${n})`); }
     return out;
   });

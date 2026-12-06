@@ -180,7 +180,8 @@ function musicStop() {
 function musicPump() { // every 40 ms: follow the game, keep the next 350 ms scheduled
   MUS.vol = save.volMusic ?? 4;
   const w = musicWant(); MUS.want = w; MUS.wantKey = w ? w.key : null;
-  if (!AC || AC.state !== 'running') return;
+  if (!AC) return;
+  if (AC.state !== 'running') { if (!document.hidden) AC.resume().catch(() => {}); return; } // a call or the app switcher can interrupt it: try again
   const now = AC.currentTime, bus = musicBus(), duck = dlg || menu || (G && G.freeze > 0) ? MUSIC.duck : 1;
   bus.gain.setTargetAtTime(MUSIC.bus * Math.pow(MUS.vol / 4, 2) * duck, now, 0.15);
   if (MUS.cur && (!w || MUS.cur.key !== w.key)) musicStop();

@@ -4,13 +4,15 @@
 // Sound
 // =====================================================================
 let AC = null, master = null;
-function audioUnlock() { // browsers only start audio after a user gesture
+function audioUnlock() { // browsers only start audio after a user gesture (iOS: a finished tap, so this also runs on pointerup / touchend / click)
   if (!AC) {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* older browsers */ } // iOS 17+: play even when the ringer switch is on silent
     AC = new C(); master = AC.createGain(); master.gain.value = 0.5;
     const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+    try { const b = AC.createBuffer(1, 1, 22050), s = AC.createBufferSource(); s.buffer = b; s.connect(AC.destination); s.start(0); } catch (e) { /* the silent blip that wakes old iOS */ }
   }
-  if (AC.state === 'suspended') AC.resume();
+  if (AC.state !== 'running') AC.resume().catch(() => {}); // 'suspended', or 'interrupted' after a call or the app switcher
 }
 function sfxVol() { return (save.volSfx ?? 4) / 4; }
 // one synth note: frequency slides from f0 to f1 over dur
